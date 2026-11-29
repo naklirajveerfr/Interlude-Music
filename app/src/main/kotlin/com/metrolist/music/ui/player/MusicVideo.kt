@@ -53,13 +53,17 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.metrolist.music.LocalListenTogetherManager
 import com.metrolist.music.LocalPlayerConnection
 import com.metrolist.music.R
 import com.metrolist.music.constants.MusicVideoModeKey
+import com.metrolist.music.listentogether.RoomRole
 import com.metrolist.music.utils.rememberPreference
 import com.metrolist.music.video.MusicVideoRepository
 import com.metrolist.music.video.MusicVideoState
+import com.metrolist.music.video.VideoAudio
 import com.metrolist.music.video.VideoStream
+import com.metrolist.music.video.videoAudioId
 import com.metrolist.music.video.videoPositionMs
 import com.metrolist.music.video.videoStreamDataSourceFactory
 import kotlinx.coroutines.delay
@@ -71,6 +75,8 @@ private const val SYNC_INTERVAL_MS = 250L
 private const val SEEK_COOLDOWN_MS = 1_500L
 private const val SEEK_LEAD_MS = 500L
 private const val MAX_SEEK_LEAD_MS = 8_000L
+private const val AUDIO_SWITCH_ATTEMPTS = 10
+private const val AUDIO_SWITCH_RETRY_MS = 2_000L
 
 /**
  * What moves on top of the artwork: the music video when "Video" is selected and one was found,
@@ -109,7 +115,49 @@ fun PlayerMotionOverlay(
 }
 
 /**
- * The muted video, kept in step with the song, which stays the only audio. Invisible (so the artwork shows)
+ * While "Video" is selected, finds the video of each song as it comes up and plays that video's audio;
+ * puts the song's own audio back when "Song" is selected. Belongs where it stays composed with the player.
+ */
+@Composable
+fun MusicVideoAudioEffect() {
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val context = LocalContext.current
+    val videoMode by rememberPreference(MusicVideoModeKey, false)
+    val song by playerConnection.mediaMetadata.collectAsState()
+    val states by MusicVideoRepository.states.collectAsState()
+    // In a Listen Together room everyone has to share one timeline.
+    val roomFlow = LocalListenTogetherManager.current?.role
+    val room = roomFlow?.collectAsState(initial = RoomRole.NONE)?.value ?: RoomRole.NONE
+
+    LaunchedEffect(videoMode, song?.id) {
+        val current = song
+        if (videoMode && current != null) MusicVideoRepository.request(context, current)
+    }
+
+    val songId = song?.id
+    val match = states[songId] as? MusicVideoState.Ready
+    LaunchedEffect(videoMode, songId, match, room) {
+        if (songId == null) return@LaunchedEffect
+        val wanted =
+            if (videoMode && room == RoomRole.NONE) {
+                // Nothing to change until a video is known; a song that is a video already has its audio.
+                val found = match ?: return@LaunchedEffect
+                if (found.videoId == songId || VideoAudio.hasFailed(songId)) return@LaunchedEffect
+                found.videoId
+            } else {
+                null
+            }
+        repeat(AUDIO_SWITCH_ATTEMPTS) {
+            if (playerConnection.service.setMusicVideoAudio(songId, wanted, match?.segments.orEmpty())) {
+                return@LaunchedEffect
+            }
+            delay(AUDIO_SWITCH_RETRY_MS)
+        }
+    }
+}
+
+/**
+ * The muted video, kept in step with the audio that is playing. Invisible (so the artwork shows)
  * until the first frame is ready and wherever the video has no picture for the current moment.
  */
 @Composable
@@ -182,7 +230,13 @@ private fun MusicVideo(
             try {
                 while (true) {
                     val audio = playerConnection.player
-                    val target = videoPositionMs(match.segments, audio.currentPosition)
+                    // With the video's own audio playing, the two already share a timeline.
+                    val target =
+                        if (audio.currentMediaItem?.videoAudioId == match.videoId) {
+                            audio.currentPosition
+                        } else {
+                            videoPositionMs(match.segments, audio.currentPosition)
+                        }
                     val length = videoPlayer.duration
                     inRange = audio.currentMediaItem?.mediaId == songId &&
                         target >= 0L && (length == C.TIME_UNSET || target < length)
@@ -296,6 +350,7 @@ fun SongVideoToggle(modifier: Modifier = Modifier, noteAbove: Boolean = false) {
             ToggleOption(stringResource(R.string.music_video_song), selected = !videoMode) { videoMode = false }
             ToggleOption(stringResource(R.string.music_video_video), selected = videoMode) {
                 videoMode = true
+                VideoAudio.forgetFailure(current.id)
                 // Tapping again retries after a failure; otherwise this does nothing new.
                 MusicVideoRepository.request(context, current)
             }

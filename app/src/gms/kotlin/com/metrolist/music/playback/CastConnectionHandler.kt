@@ -13,6 +13,8 @@ import androidx.media3.common.util.UnstableApi
 import com.google.android.gms.cast.framework.CastContext
 import com.metrolist.music.extensions.metadata
 import com.metrolist.music.ui.utils.resize
+import com.metrolist.music.video.songPosition
+import com.metrolist.music.video.timelinePosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -113,7 +115,7 @@ class CastConnectionHandler(
             override fun onCastSessionUnavailable() {
                 val player = castPlayer
                 if (player != null && player.currentPosition > 0) {
-                    musicService.player.seekTo(player.currentPosition)
+                    musicService.player.seekTo(musicService.player.timelinePosition(player.currentPosition))
                 }
                 _isCasting.value = false
                 _castDeviceName.value = null
@@ -173,7 +175,7 @@ class CastConnectionHandler(
 
                 val startPosition =
                     if (localPlayer.currentMediaItemIndex == centerIndex) {
-                        localPlayer.currentPosition
+                        localPlayer.songPosition()
                     } else {
                         0L
                     }

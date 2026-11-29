@@ -22,6 +22,16 @@ fun videoPositionMs(segments: List<VideoSegment>, songMs: Long): Long {
     return songMs + (segment?.offsetMs ?: 0L)
 }
 
+/** The reverse of [videoPositionMs]. While the video shows something the song lacks, the song waits. */
+fun songPositionMs(segments: List<VideoSegment>, videoMs: Long): Long {
+    if (segments.isEmpty()) return videoMs
+    var index = segments.indexOfLast { it.songStartMs + it.offsetMs <= videoMs }
+    if (index < 0) index = 0
+    val position = videoMs - segments[index].offsetMs
+    val next = segments.getOrNull(index + 1)
+    return (if (next != null) minOf(position, next.songStartMs) else position).coerceAtLeast(0L)
+}
+
 data class Alignment(val segments: List<VideoSegment>, val coverage: Float)
 
 /** [data] holds [frames] unit-length vectors of band energies, one every 50 ms. Silent frames are all zero. */
@@ -62,8 +72,12 @@ class FingerprintBuilder {
 
     fun push(mono: FloatArray, count: Int, sampleRate: Int) {
         if (rate == 0) setUp(sampleRate)
-        for (i in 0 until count) {
-            buffer[filled++] = mono[i]
+        var taken = 0
+        while (taken < count) {
+            val step = minOf(size - filled, count - taken)
+            System.arraycopy(mono, taken, buffer, filled, step)
+            filled += step
+            taken += step
             if (filled == size) {
                 addFrame()
                 val hop = (frameStart(frames) - bufferStart).toInt()

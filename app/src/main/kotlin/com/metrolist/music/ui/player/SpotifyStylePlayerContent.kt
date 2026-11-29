@@ -89,6 +89,7 @@ import com.metrolist.music.ui.component.LocalMenuState
 import com.metrolist.music.db.entities.LyricsEntity
 import com.metrolist.music.lyrics.LyricsUtils
 import com.metrolist.music.models.MediaMetadata
+import com.metrolist.music.video.songPosition
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -445,7 +446,12 @@ private fun LiveLyricLine(mediaMetadata: MediaMetadata?, positionProvider: () ->
     val synced = lines.any { it.time > 0L }
     val lineText by remember(lines) {
         derivedStateOf {
-            if (!synced) null else lines.getOrNull(LyricsUtils.findCurrentLineIndex(lines, positionProvider()))?.text
+            if (!synced) null else lines.getOrNull(
+                LyricsUtils.findCurrentLineIndex(
+                    lines,
+                    playerConnection.player.songPosition(positionProvider()),
+                ),
+            )?.text
         }
     }
 

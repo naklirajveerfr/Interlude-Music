@@ -126,6 +126,8 @@ import com.metrolist.music.ui.utils.fadingEdge
 import com.metrolist.music.utils.ComposeToImage
 import com.metrolist.music.utils.rememberEnumPreference
 import com.metrolist.music.utils.rememberPreference
+import com.metrolist.music.video.songPosition
+import com.metrolist.music.video.timelinePosition
 import com.metrolist.music.viewmodels.LyricsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -413,7 +415,7 @@ fun ExperimentalLyrics(
             val sliderPosition = sliderPositionProvider()
             isSeeking = sliderPosition != null
             
-            val position = if (isSeeking) {
+            val timelinePosition = if (isSeeking) {
                 sliderPosition!!
             } else {
                 val playerPos = playerConnection.player.currentPosition
@@ -424,6 +426,7 @@ fun ExperimentalLyrics(
                 val elapsed = now - lastUpdateTime
                 lastPlayerPos + (if (playerConnection.player.isPlaying) elapsed else 0)
             }
+            val position = playerConnection.player.songPosition(timelinePosition)
             
             currentPositionState = position
             smoothPositionForSync = position
@@ -849,7 +852,11 @@ fun ExperimentalLyrics(
                                                 else showMaxSelectionToast = true
                                             } else if (changeLyrics && !isGuest) {
                                                 if (item.time < playerConnection.player.duration + 30000L) {
-                                                    playerConnection.seekTo((item.time - (currentSong?.song?.lyricsOffset ?: 0)).coerceAtLeast(0))
+                                                    playerConnection.seekTo(
+                                                        playerConnection.player.timelinePosition(
+                                                            (item.time - (currentSong?.song?.lyricsOffset ?: 0)).coerceAtLeast(0),
+                                                        ),
+                                                    )
                                                 } else {
                                                     scrollTargetIndex = index
                                                     deferredCurrentLineIndex = index
