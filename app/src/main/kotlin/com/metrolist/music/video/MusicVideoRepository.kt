@@ -1,0 +1,264 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.metrolist.music.video
+
+import android.content.Context
+import android.net.ConnectivityManager
+import androidx.media3.common.C
+import androidx.media3.datasource.DataSpec
+import com.metrolist.innertube.YouTube
+import com.metrolist.innertube.models.SongItem
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.music.automix.AutomixAnalyzer
+import com.metrolist.music.constants.AudioQuality
+import com.metrolist.music.models.MediaMetadata
+import com.metrolist.music.utils.InnerTubeXPlayer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+import java.io.File
+
+sealed interface MusicVideoState {
+    data object Searching : MusicVideoState
+
+    /** [segments] maps song time to video time; empty when the song is the video's own audio. */
+    data class Ready(val videoId: String, val segments: List<VideoSegment>) : MusicVideoState
+
+    data object Unavailable : MusicVideoState
+
+    /** Something went wrong (usually the network), so it is worth asking again. */
+    data object Failed : MusicVideoState
+}
+
+/** Finds the music video for a song, lines it up by audio, and resolves its stream. Call from the main thread. */
+object MusicVideoRepository {
+    private const val TAG = "MusicVideo"
+    private const val MAX_CANDIDATES = 3
+    private const val MAX_SONG_SEC = 15 * 60
+    private const val MAX_AUDIO_BYTES = 40L * 1024 * 1024
+    private const val PRIVATE_TRACK = "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
+    private const val ART_TRACK = "MUSIC_VIDEO_TYPE_ATV"
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mutableStates = MutableStateFlow<Map<String, MusicVideoState>>(emptyMap())
+    val states = mutableStates.asStateFlow()
+
+    private val streams = java.util.concurrent.ConcurrentHashMap<String, VideoStream>()
+    private var job: Job? = null
+    private var searchingId: String? = null
+
+    fun request(context: Context, song: MediaMetadata) {
+        val known = mutableStates.value[song.id]
+        if (known != null && known != MusicVideoState.Failed) return
+
+        // Only the song on screen matters, so an unfinished search for an earlier one is dropped.
+        job?.cancel()
+        searchingId?.let { old -> mutableStates.update { if (it[old] == MusicVideoState.Searching) it - old else it } }
+
+        val immediate =
+            when {
+                song.isEpisode || song.musicVideoType == PRIVATE_TRACK -> MusicVideoState.Unavailable
+                song.isVideoSong -> MusicVideoState.Ready(song.id, emptyList())
+                else -> load(context, song.id)
+            }
+        if (immediate != null) {
+            publish(song.id, immediate)
+            return
+        }
+
+        val appContext = context.applicationContext
+        searchingId = song.id
+        publish(song.id, MusicVideoState.Searching)
+        job =
+            scope.launch {
+                val result =
+                    try {
+                        find(appContext, song)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.tag(TAG).w(e, "search failed for ${song.id}")
+                        MusicVideoState.Failed
+                    }
+                ensureActive()
+                if (result is MusicVideoState.Ready) save(appContext, song.id, result)
+                publish(song.id, result)
+            }
+    }
+
+    /** Drops a match whose video can no longer be played. */
+    fun reportBroken(context: Context, songId: String, videoId: String) {
+        streams.remove(videoId)
+        // Offline, the saved match is probably still good.
+        if (connectivity(context).activeNetwork != null) preferences(context).edit().remove(songId).apply()
+        publish(songId, MusicVideoState.Failed)
+    }
+
+    suspend fun videoStream(context: Context, videoId: String): VideoStream? =
+        withContext(Dispatchers.IO) {
+            streams[videoId]?.takeIf { it.expiresAtMillis > System.currentTimeMillis() + 60_000 }?.let { return@withContext it }
+            val connectivity = connectivity(context)
+            val maxHeight = if (connectivity.isActiveNetworkMetered) 480 else 720
+            val data =
+                InnerTubeXPlayer
+                    .playerResponseForPlayback(
+                        videoId,
+                        audioQuality = AudioQuality.LOW,
+                        connectivityManager = connectivity,
+                        contentHints = ContentHints(wantVideo = true, maxVideoHeight = maxHeight),
+                    ).onFailure { Timber.tag(TAG).w(it, "no video stream for $videoId") }
+                    .getOrNull() ?: return@withContext null
+            val url = data.videoUrl ?: return@withContext null
+            VideoStream(
+                url = url,
+                headers = data.streamHeaders,
+                chunkSize = if (data.requireBoundedRange || data.useRangeChunks) data.rangeChunkSizeBytes else 0L,
+                contentLength = data.videoContentLength,
+                expiresAtMillis = System.currentTimeMillis() + data.streamExpiresInSeconds * 1000L,
+            ).also { streams[videoId] = it }
+        }
+
+    private suspend fun find(context: Context, song: MediaMetadata): MusicVideoState {
+        val original = audioData(context, song.id, ContentHints(isExplicit = song.explicit)).getOrThrow()
+        // The queue does not always know the type; the player response does.
+        val type = original.videoDetails?.musicVideoType
+        if (type == PRIVATE_TRACK) return MusicVideoState.Unavailable
+        if (type != null && type != ART_TRACK) return MusicVideoState.Ready(song.id, emptyList())
+
+        val duration = song.duration.takeIf { it > 0 } ?: original.videoDetails?.lengthSeconds?.toIntOrNull() ?: 0
+        if (duration > MAX_SONG_SEC) return MusicVideoState.Unavailable
+
+        val artists = song.artists.map { it.name }
+        val query = "${song.title} ${artists.firstOrNull().orEmpty()}".trim()
+        val results =
+            YouTube
+                .search(query, YouTube.SearchFilter.FILTER_VIDEO)
+                .getOrThrow()
+                .items
+                .filterIsInstance<SongItem>()
+                .filter { it.id != song.id }
+                .map { item ->
+                    VideoCandidate(
+                        id = item.id,
+                        title = item.title,
+                        artists = item.artists.map { it.name },
+                        durationSec = item.duration,
+                        isOfficial = item.musicVideoType == "MUSIC_VIDEO_TYPE_OMV",
+                    )
+                }
+        val candidates = VideoCandidates.rank(song.title, artists, duration, results).take(MAX_CANDIDATES)
+        if (candidates.isEmpty()) return MusicVideoState.Unavailable
+
+        val songPrint = fingerprint(context, song.id, original)
+        var error: Exception? = null
+        for (candidate in candidates) {
+            currentCoroutineContext().ensureActive()
+            try {
+                val data = audioData(context, candidate.id, ContentHints()).getOrThrow()
+                val videoPrint = fingerprint(context, candidate.id, data)
+                val task = currentCoroutineContext().job
+                val match = AudioAligner.align(songPrint, videoPrint) { task.ensureActive() }
+                Timber.tag(TAG).d("${song.id} vs ${candidate.id}: $match")
+                if (match != null) return MusicVideoState.Ready(candidate.id, match.segments)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.tag(TAG).w(e, "could not check ${candidate.id}")
+                error = e
+            }
+        }
+        // A candidate that could not be checked might still be the right one.
+        return if (error != null) MusicVideoState.Failed else MusicVideoState.Unavailable
+    }
+
+    private suspend fun audioData(context: Context, videoId: String, hints: ContentHints) =
+        InnerTubeXPlayer.playerResponseForPlayback(
+            videoId,
+            audioQuality = AudioQuality.LOW,
+            connectivityManager = connectivity(context),
+            contentHints = hints,
+        )
+
+    private suspend fun fingerprint(context: Context, videoId: String, data: InnerTubeXPlayer.PlaybackData): Fingerprint {
+        val directory = File(context.cacheDir, "musicvideo").apply { mkdirs() }
+        val file = File.createTempFile("audio", ".tmp", directory)
+        try {
+            download(data, file)
+            val builder = FingerprintBuilder()
+            val task = currentCoroutineContext().job
+            AutomixAnalyzer(directory, { emptyList() }).decode(file.absolutePath, 0.0, Double.MAX_VALUE) { mono, count, rate, _ ->
+                task.ensureActive()
+                builder.push(mono, count, rate)
+            }
+            return builder.build().also { check(it.frames > 0) { "no audio decoded for $videoId" } }
+        } finally {
+            file.delete()
+        }
+    }
+
+    private suspend fun download(data: InnerTubeXPlayer.PlaybackData, out: File) {
+        val stream =
+            VideoStream(
+                url = data.streamUrl,
+                headers = data.streamHeaders,
+                chunkSize = if (data.requireBoundedRange || data.useRangeChunks) data.rangeChunkSizeBytes else 0L,
+                contentLength = data.format.contentLength,
+                expiresAtMillis = 0L,
+            )
+        val source = videoStreamDataSourceFactory(stream).createDataSource()
+        try {
+            source.open(DataSpec.Builder().setUri(stream.url).build())
+            out.outputStream().use { sink ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val read = source.read(buffer, 0, buffer.size)
+                    if (read == C.RESULT_END_OF_INPUT) break
+                    sink.write(buffer, 0, read)
+                    total += read
+                    check(total <= MAX_AUDIO_BYTES) { "audio too large to compare" }
+                }
+            }
+        } finally {
+            source.close()
+        }
+    }
+
+    private fun publish(songId: String, state: MusicVideoState) = mutableStates.update { it + (songId to state) }
+
+    private fun connectivity(context: Context) = requireNotNull(context.getSystemService(ConnectivityManager::class.java))
+
+    private fun preferences(context: Context) = context.getSharedPreferences("music_videos", Context.MODE_PRIVATE)
+
+    // Stored as "videoId|songStart:offset,songStart:offset".
+    private fun save(context: Context, songId: String, match: MusicVideoState.Ready) {
+        val segments = match.segments.joinToString(",") { "${it.songStartMs}:${it.offsetMs}" }
+        preferences(context).edit().putString(songId, "${match.videoId}|$segments").apply()
+    }
+
+    private fun load(context: Context, songId: String): MusicVideoState.Ready? {
+        val saved = preferences(context).getString(songId, null) ?: return null
+        return runCatching {
+            val videoId = saved.substringBefore('|')
+            val segments =
+                saved
+                    .substringAfter('|')
+                    .split(',')
+                    .filter { it.isNotEmpty() }
+                    .map { VideoSegment(it.substringBefore(':').toLong(), it.substringAfter(':').toLong()) }
+            MusicVideoState.Ready(videoId, segments)
+        }.getOrNull()
+    }
+}

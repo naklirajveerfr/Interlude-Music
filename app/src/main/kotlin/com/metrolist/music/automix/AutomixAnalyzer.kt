@@ -359,7 +359,7 @@ class AutomixAnalyzer(
         }
     }
 
-    private fun decode(
+    internal fun decode(
         path: String,
         startSec: Double,
         endSec: Double,

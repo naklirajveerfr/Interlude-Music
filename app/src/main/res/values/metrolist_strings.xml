@@ -1115,6 +1115,11 @@
     <string name="global_frosted_glass_blur_level">Global frosted glass blur level</string>
     <string name="canvas">Canvas</string>
     <string name="use_canvas">Use canvas</string>
+    <string name="music_video_song">Song</string>
+    <string name="music_video_video">Video</string>
+    <string name="music_video_searching">Finding video…</string>
+    <string name="music_video_unavailable">No video found</string>
+    <string name="music_video_failed">Couldn\'t load video. Tap Video to retry</string>
     <string name="use_canvas_desc">Animate album artwork while playing</string>
     <string name="canvas_source">Canvas source</string>
     <string name="canvas_source_desc">Try BetterLyrics, Apple Music, then TIDAL</string>

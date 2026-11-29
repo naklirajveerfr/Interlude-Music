@@ -1,0 +1,287 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.metrolist.music.ui.player
+
+import android.os.SystemClock
+import android.view.TextureView
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.metrolist.music.LocalPlayerConnection
+import com.metrolist.music.R
+import com.metrolist.music.constants.MusicVideoModeKey
+import com.metrolist.music.utils.rememberPreference
+import com.metrolist.music.video.MusicVideoRepository
+import com.metrolist.music.video.MusicVideoState
+import com.metrolist.music.video.VideoStream
+import com.metrolist.music.video.videoPositionMs
+import com.metrolist.music.video.videoStreamDataSourceFactory
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import timber.log.Timber
+import kotlin.math.abs
+
+private const val SYNC_INTERVAL_MS = 250L
+private const val SEEK_COOLDOWN_MS = 1_500L
+private const val SEEK_LEAD_MS = 300L
+
+/**
+ * What moves on top of the artwork: the music video when "Video" is selected and one was found,
+ * otherwise the animated canvas.
+ */
+@Composable
+fun PlayerMotionOverlay(
+    title: String,
+    artist: String,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+    crop: Boolean = false,
+    allowSpotify: Boolean = false,
+    videoBackdrop: Color = Color.Black,
+) {
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val context = LocalContext.current
+    val videoMode by rememberPreference(MusicVideoModeKey, false)
+    val song by playerConnection.mediaMetadata.collectAsState()
+    val states by MusicVideoRepository.states.collectAsState()
+
+    LaunchedEffect(videoMode, song?.id) {
+        val current = song
+        if (videoMode && current != null) MusicVideoRepository.request(context, current)
+    }
+
+    val songId = song?.id
+    val match = if (videoMode) states[songId] as? MusicVideoState.Ready else null
+    if (songId != null && match != null) {
+        key(songId, match.videoId) {
+            MusicVideo(songId, match, videoBackdrop, modifier)
+        }
+    } else {
+        CanvasArtworkOverlay(title, artist, isPlaying, modifier, crop, allowSpotify)
+    }
+}
+
+/**
+ * The muted video, kept in step with the song, which stays the only audio. Invisible (so the artwork shows)
+ * until the first frame is ready and wherever the video has no picture for the current moment.
+ */
+@Composable
+private fun MusicVideo(
+    songId: String,
+    match: MusicVideoState.Ready,
+    backdrop: Color,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val castingFlow = remember { playerConnection.service.castConnectionHandler?.isCasting ?: MutableStateFlow(false) }
+    val casting by castingFlow.collectAsState()
+
+    val stream by produceState<VideoStream?>(initialValue = null, match.videoId) {
+        value = MusicVideoRepository.videoStream(context, match.videoId)
+        if (value == null) MusicVideoRepository.reportBroken(context, songId, match.videoId)
+    }
+    val resolved = stream ?: return
+
+    var firstFrameRendered by remember(resolved.url) { mutableStateOf(false) }
+    var inRange by remember(resolved.url) { mutableStateOf(false) }
+    var aspect by remember(resolved.url) { mutableFloatStateOf(16f / 9f) }
+    val textureView = remember(resolved.url) { TextureView(context) }
+    val videoPlayer = remember(resolved.url) {
+        ExoPlayer
+            .Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(videoStreamDataSourceFactory(resolved)))
+            .build()
+            .apply {
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                    .build()
+                volume = 0f
+                setMediaItem(MediaItem.fromUri(resolved.url))
+                prepare()
+            }
+    }
+
+    DisposableEffect(videoPlayer) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                firstFrameRendered = true
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    aspect = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                Timber.tag("MusicVideo").w(error, "Video playback failed")
+                MusicVideoRepository.reportBroken(context, songId, match.videoId)
+            }
+        }
+        videoPlayer.addListener(listener)
+        onDispose {
+            videoPlayer.removeListener(listener)
+            videoPlayer.release()
+        }
+    }
+
+    LaunchedEffect(videoPlayer, match, lifecycleOwner) {
+        var lastSeek = 0L
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                while (true) {
+                    val audio = playerConnection.player
+                    val target = videoPositionMs(match.segments, audio.currentPosition)
+                    val length = videoPlayer.duration
+                    inRange = audio.currentMediaItem?.mediaId == songId &&
+                        target >= 0L && (length == C.TIME_UNSET || target < length)
+                    val playing = inRange && audio.isPlaying
+                    videoPlayer.playWhenReady = playing
+                    if (inRange) {
+                        val drift = target - videoPlayer.currentPosition
+                        val now = SystemClock.elapsedRealtime()
+                        val settled = lastSeek == 0L ||
+                            (videoPlayer.playbackState != Player.STATE_BUFFERING && now - lastSeek > SEEK_COOLDOWN_MS)
+                        if (abs(drift) > (if (playing) 700L else 120L) && settled) {
+                            // Aim slightly ahead while playing, since the song moves on during the seek.
+                            videoPlayer.seekTo(target + if (playing) SEEK_LEAD_MS else 0L)
+                            lastSeek = now
+                        }
+                        // Small differences are closed by nudging the speed, which does not stutter like seeking.
+                        val correction = if (playing && abs(drift) > 60L) (drift / 2000f).coerceIn(-0.1f, 0.1f) else 0f
+                        val speed = audio.playbackParameters.speed * (1f + correction)
+                        if (abs(videoPlayer.playbackParameters.speed - speed) > 0.005f) videoPlayer.setPlaybackSpeed(speed)
+                    }
+                    delay(SYNC_INTERVAL_MS)
+                }
+            } finally {
+                videoPlayer.playWhenReady = false
+            }
+        }
+    }
+
+    val alpha by animateFloatAsState(
+        targetValue = if (firstFrameRendered && inRange && !casting) 1f else 0f,
+        animationSpec = tween(durationMillis = 300),
+        label = "musicVideoAlpha",
+    )
+
+    Box(modifier.alpha(alpha).background(backdrop), contentAlignment = Alignment.Center) {
+        key(textureView) {
+            AndroidView(
+                factory = { textureView },
+                update = { videoPlayer.setVideoTextureView(it) },
+                onRelease = { videoPlayer.clearVideoTextureView(it) },
+                modifier = Modifier.aspectRatio(aspect),
+            )
+        }
+    }
+}
+
+/** The "Song / Video" switch shown in the player, with a short note while there is no video to show. */
+@Composable
+fun SongVideoToggle(modifier: Modifier = Modifier) {
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val context = LocalContext.current
+    var videoMode by rememberPreference(MusicVideoModeKey, false)
+    val song by playerConnection.mediaMetadata.collectAsState()
+    val states by MusicVideoRepository.states.collectAsState()
+    val current = song ?: return
+    if (current.isEpisode) return
+
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.55f))
+                .padding(3.dp)
+                .selectableGroup(),
+        ) {
+            ToggleOption(stringResource(R.string.music_video_song), selected = !videoMode) { videoMode = false }
+            ToggleOption(stringResource(R.string.music_video_video), selected = videoMode) {
+                videoMode = true
+                // Tapping again retries after a failure; otherwise this does nothing new.
+                MusicVideoRepository.request(context, current)
+            }
+        }
+        val note = if (!videoMode) {
+            null
+        } else {
+            when (states[current.id]) {
+                MusicVideoState.Searching -> R.string.music_video_searching
+                MusicVideoState.Unavailable -> R.string.music_video_unavailable
+                MusicVideoState.Failed -> R.string.music_video_failed
+                else -> null
+            }
+        }
+        if (note != null) {
+            Text(
+                stringResource(note),
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToggleOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        color = if (selected) Color.Black else Color.White,
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) Color.White else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+    )
+}

@@ -160,13 +160,14 @@ fun SpotifyStylePlayerContent(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            CanvasArtworkOverlay(
+            PlayerMotionOverlay(
                 title = title,
                 artist = artist,
                 isPlaying = isPlaying,
                 modifier = Modifier.fillMaxSize(),
                 crop = true,
                 allowSpotify = true,
+                videoBackdrop = Color.Black.copy(alpha = 0.7f),
             )
         }
         Box(
@@ -221,6 +222,14 @@ fun SpotifyStylePlayerContent(
             IconButton(onClick = onMore) {
                 Icon(painterResource(R.drawable.more_vert), null, tint = Color.White)
             }
+        }
+
+        if (!showLyrics) {
+            SongVideoToggle(
+                Modifier.align(Alignment.TopCenter)
+                    .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }
+                    .statusBarsPadding().padding(top = 60.dp),
+            )
         }
 
         Column(

@@ -116,13 +116,14 @@ private fun BoxScope.FullArtBackdrop(
             modifier = Modifier.fillMaxSize(),
         )
         if (showCanvas) {
-            CanvasArtworkOverlay(
+            PlayerMotionOverlay(
                 title = title,
                 artist = artist,
                 isPlaying = isPlaying,
                 modifier = Modifier.fillMaxSize(),
                 crop = true,
                 allowSpotify = true,
+                videoBackdrop = Color.Black.copy(alpha = 0.7f),
             )
         }
     }
@@ -229,6 +230,16 @@ fun FullArtPlayerContent(
         // The lyrics overlay fades out as the queue opens, so it does not sit sharp on top of the blurred queue backdrop.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }) {
             overlay()
+        }
+
+        if (showArt && !showLyrics) {
+            SongVideoToggle(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }
+                    .statusBarsPadding()
+                    .padding(top = 8.dp),
+            )
         }
 
         Column(
