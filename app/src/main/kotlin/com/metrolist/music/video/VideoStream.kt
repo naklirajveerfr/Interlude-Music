@@ -9,9 +9,20 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.metrolist.innertube.YouTube
+import com.metrolist.music.utils.InnerTubeXPlayer
 import okhttp3.OkHttpClient
 
-/** A resolved YouTube stream. [chunkSize] is above zero when the server only accepts requests that small. */
+private const val DEFAULT_CHUNK_BYTES = 1024 * 1024L
+
+/** Small range requests are used whenever possible: YouTube slows down or refuses open-ended ones. */
+fun chunkSizeFor(data: InnerTubeXPlayer.PlaybackData, contentLength: Long?): Long =
+    when {
+        (data.requireBoundedRange || data.useRangeChunks) && data.rangeChunkSizeBytes > 0L -> data.rangeChunkSizeBytes
+        contentLength != null -> DEFAULT_CHUNK_BYTES
+        else -> 0L
+    }
+
+/** A resolved YouTube stream. [chunkSize] is above zero when it is to be read in requests of that size. */
 data class VideoStream(
     val url: String,
     val headers: Map<String, String>,
@@ -56,7 +67,7 @@ private class ChunkedStreamDataSource(
             open = true
             return upstream.open(resolved)
         }
-        openChunk()
+        if (end != resolved.position) openChunk()
         return end?.let { it - resolved.position } ?: C.LENGTH_UNSET.toLong()
     }
 

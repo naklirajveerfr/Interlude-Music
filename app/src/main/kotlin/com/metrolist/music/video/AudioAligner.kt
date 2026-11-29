@@ -137,6 +137,8 @@ object AudioAligner {
     private const val WINDOW = 200 // 10 s
     private const val STEP = 100
     private const val CANDIDATES = 6
+    private const val COARSE = 4 // frames averaged together for the first, rough pass
+    private const val ROUGH_CANDIDATES = 12
     private const val PEAK_SPACING = 20
     private const val MIN_CANDIDATE = 0.35f
     private const val MIN_MATCH = 0.5f
@@ -162,6 +164,8 @@ object AudioAligner {
         val length = minOf(WINDOW, song.frames, video.frames)
         if (length < WINDOW / 4) return null
 
+        val roughSong = coarsen(song)
+        val roughVideo = coarsen(video)
         var usable = 0
         val windows = ArrayList<Window>()
         var start = 0
@@ -169,7 +173,7 @@ object AudioAligner {
             checkCancelled()
             if (audibleShare(song, start, length) >= 0.5f) {
                 usable++
-                val peaks = findPeaks(song, video, start, length)
+                val peaks = findPeaks(song, video, roughSong, roughVideo, start, length)
                 if (peaks.isNotEmpty()) windows.add(Window(start, peaks))
             }
             start += STEP
@@ -244,34 +248,75 @@ object AudioAligner {
         return sum
     }
 
-    private fun findPeaks(song: Fingerprint, video: Fingerprint, start: Int, length: Int): List<Peak> {
-        val positions = video.frames - length + 1
-        val scores = FloatArray(positions)
+    private fun coarsen(print: Fingerprint): Fingerprint {
+        val frames = print.frames / COARSE
+        val data = FloatArray(frames * BANDS)
+        for (f in 0 until frames) {
+            val at = f * BANDS
+            for (step in 0 until COARSE) {
+                for (b in 0 until BANDS) data[at + b] += print.data[(f * COARSE + step) * BANDS + b]
+            }
+            var norm = 0f
+            for (b in 0 until BANDS) norm += data[at + b] * data[at + b]
+            if (norm > 1e-6f) {
+                val scale = 1f / sqrt(norm)
+                for (b in 0 until BANDS) data[at + b] *= scale
+            }
+        }
+        return Fingerprint(data, frames)
+    }
+
+    private fun windowScore(song: Fingerprint, video: Fingerprint, start: Int, position: Int, length: Int): Float {
         val a = song.data
         val b = video.data
         val from = start * BANDS
-        val count = length * BANDS
-        for (position in 0 until positions) {
-            val to = position * BANDS
-            var sum = 0f
-            for (i in 0 until count) sum += a[from + i] * b[to + i]
-            scores[position] = sum / length
-        }
-        val peaks = ArrayList<Peak>()
-        while (peaks.size < CANDIDATES) {
+        val to = position * BANDS
+        var sum = 0f
+        for (i in 0 until length * BANDS) sum += a[from + i] * b[to + i]
+        return sum / length
+    }
+
+    private fun strongest(scores: FloatArray, count: Int, spacing: Int, minimum: Float): List<Int> {
+        val picked = ArrayList<Int>(count)
+        while (picked.size < count) {
             var best = -1
-            var bestScore = MIN_CANDIDATE
-            for (i in 0 until positions) {
+            var bestScore = minimum
+            for (i in scores.indices) {
                 if (scores[i] > bestScore) {
                     best = i
                     bestScore = scores[i]
                 }
             }
             if (best < 0) break
-            peaks.add(Peak(best - start, bestScore))
-            for (i in maxOf(0, best - PEAK_SPACING)..minOf(positions - 1, best + PEAK_SPACING)) scores[i] = -1f
+            picked.add(best)
+            for (i in maxOf(0, best - spacing)..minOf(scores.size - 1, best + spacing)) scores[i] = -Float.MAX_VALUE
         }
-        return peaks
+        return picked
+    }
+
+    // A rough pass over averaged frames picks the promising places, and only those are scored in full.
+    // Comparing every position in full is far too slow on a phone.
+    private fun findPeaks(
+        song: Fingerprint,
+        video: Fingerprint,
+        roughSong: Fingerprint,
+        roughVideo: Fingerprint,
+        start: Int,
+        length: Int,
+    ): List<Peak> {
+        val positions = video.frames - length + 1
+        val roughLength = length / COARSE
+        val roughStart = start / COARSE
+        val rough = FloatArray(roughVideo.frames - roughLength + 1) { windowScore(roughSong, roughVideo, roughStart, it, roughLength) }
+        val scores = FloatArray(positions) { -Float.MAX_VALUE }
+        for (place in strongest(rough, ROUGH_CANDIDATES, PEAK_SPACING / COARSE, -Float.MAX_VALUE)) {
+            val centre = place * COARSE
+            for (position in maxOf(0, centre - COARSE)..minOf(positions - 1, centre + COARSE)) {
+                scores[position] = windowScore(song, video, start, position, length)
+            }
+        }
+        val exact = scores.copyOf()
+        return strongest(scores, CANDIDATES, PEAK_SPACING, MIN_CANDIDATE).map { Peak(it - start, exact[it]) }
     }
 
     // Viterbi: highest total similarity, paying a penalty every time the offset changes.

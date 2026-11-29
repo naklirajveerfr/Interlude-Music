@@ -26,8 +26,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 
 sealed interface MusicVideoState {
     data object Searching : MusicVideoState
@@ -53,6 +55,9 @@ object MusicVideoRepository {
     private const val MAX_AUDIO_BYTES = 40L * 1024 * 1024
     private const val PRIVATE_TRACK = "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
     private const val ART_TRACK = "MUSIC_VIDEO_TYPE_ATV"
+    private const val MAX_CLIENTS = 3
+    private const val SEARCH_TIMEOUT_MS = 150_000L
+    private const val STREAM_TIMEOUT_MS = 45_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutableStates = MutableStateFlow<Map<String, MusicVideoState>>(emptyMap())
@@ -88,7 +93,9 @@ object MusicVideoRepository {
             scope.launch {
                 val result =
                     try {
-                        find(appContext, song)
+                        // A search that never ends would leave "Finding video" on screen for good.
+                        withTimeoutOrNull(SEARCH_TIMEOUT_MS) { find(appContext, song) }
+                            ?: MusicVideoState.Failed.also { Timber.tag(TAG).w("search timed out for ${song.id}") }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -112,30 +119,67 @@ object MusicVideoRepository {
     suspend fun videoStream(context: Context, videoId: String): VideoStream? =
         withContext(Dispatchers.IO) {
             streams[videoId]?.takeIf { it.expiresAtMillis > System.currentTimeMillis() + 60_000 }?.let { return@withContext it }
-            val connectivity = connectivity(context)
-            val maxHeight = if (connectivity.isActiveNetworkMetered) 480 else 720
-            val data =
-                InnerTubeXPlayer
-                    .playerResponseForPlayback(
-                        videoId,
-                        audioQuality = AudioQuality.LOW,
-                        connectivityManager = connectivity,
-                        contentHints = ContentHints(wantVideo = true, maxVideoHeight = maxHeight),
-                    ).onFailure { Timber.tag(TAG).w(it, "no video stream for $videoId") }
-                    .getOrNull() ?: return@withContext null
-            val url = data.videoUrl ?: return@withContext null
-            VideoStream(
-                url = url,
-                headers = data.streamHeaders,
-                chunkSize = if (data.requireBoundedRange || data.useRangeChunks) data.rangeChunkSizeBytes else 0L,
-                contentLength = data.videoContentLength,
-                expiresAtMillis = System.currentTimeMillis() + data.streamExpiresInSeconds * 1000L,
-            ).also { streams[videoId] = it }
+            val maxHeight = if (connectivity(context).isActiveNetworkMetered) 480 else 720
+            Timber.tag(TAG).d("$videoId: getting the video stream")
+            try {
+                withTimeoutOrNull(STREAM_TIMEOUT_MS) {
+                    withWorkingClient(context, videoId, ContentHints(wantVideo = true, maxVideoHeight = maxHeight)) { data ->
+                        val url = checkNotNull(data.videoUrl) { "no video in the response" }
+                        val stream =
+                            VideoStream(
+                                url = url,
+                                headers = data.streamHeaders,
+                                chunkSize = chunkSizeFor(data, data.videoContentLength),
+                                contentLength = data.videoContentLength,
+                                expiresAtMillis = System.currentTimeMillis() + data.streamExpiresInSeconds * 1000L,
+                            )
+                        // YouTube can hand out addresses that it then refuses, so try one byte first.
+                        probe(stream)
+                        Timber.tag(TAG).d("$videoId: video stream ready (${data.streamClient}, ${data.videoContentLength} bytes)")
+                        stream
+                    }
+                }.also { if (it == null) Timber.tag(TAG).w("$videoId: video stream timed out") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.tag(TAG).w(e, "$videoId: no video stream")
+                null
+            }?.also { streams[videoId] = it }
         }
+
+    /** Runs [use] on a resolved stream. If the server refuses it, the same is tried through another YouTube client. */
+    private suspend fun <T> withWorkingClient(
+        context: Context,
+        videoId: String,
+        hints: ContentHints,
+        use: suspend (InnerTubeXPlayer.PlaybackData) -> T,
+    ): T {
+        var attempt = 1
+        while (true) {
+            val data = playbackData(context, videoId, hints).getOrThrow()
+            try {
+                return use(data)
+            } catch (e: IOException) {
+                Timber.tag(TAG).w("$videoId: ${data.streamClient} stream failed (${e.message})")
+                if (attempt++ >= MAX_CLIENTS) throw e
+                InnerTubeXPlayer.markStreamClientFailed(videoId, data.streamClient)
+            }
+        }
+    }
+
+    private fun probe(stream: VideoStream) {
+        val source = videoStreamDataSourceFactory(stream).createDataSource()
+        try {
+            source.open(DataSpec.Builder().setUri(stream.url).setLength(1).build())
+        } finally {
+            source.close()
+        }
+    }
 
     private suspend fun find(context: Context, song: MediaMetadata): MusicVideoState {
         Timber.tag(TAG).d("looking for a video for ${song.id}: ${song.title}")
-        val original = audioData(context, song.id, ContentHints(isExplicit = song.explicit)).getOrThrow()
+        val hints = ContentHints(isExplicit = song.explicit)
+        val original = playbackData(context, song.id, hints).getOrThrow()
         // The queue does not always know the type; the player response does.
         val type = original.videoDetails?.musicVideoType
         if (type == PRIVATE_TRACK) return MusicVideoState.Unavailable
@@ -159,21 +203,21 @@ object MusicVideoRepository {
             return MusicVideoState.Unavailable
         }
 
-        val songPrint = fingerprint(context, song.id, original)
+        val songPrint = fingerprint(context, song.id, hints)
         var error: Exception? = null
         for (candidate in candidates) {
             currentCoroutineContext().ensureActive()
             try {
-                val data = audioData(context, candidate.id, ContentHints()).getOrThrow()
-                val videoPrint = fingerprint(context, candidate.id, data)
+                val videoPrint = fingerprint(context, candidate.id, ContentHints())
                 val task = currentCoroutineContext().job
+                val started = System.currentTimeMillis()
                 val match =
                     AudioAligner.align(
                         songPrint,
                         videoPrint,
                         onCoverage = { Timber.tag(TAG).d("${candidate.id}: ${(it * 100).toInt()}% of the song matched") },
                     ) { task.ensureActive() }
-                Timber.tag(TAG).d("${song.id} vs ${candidate.id}: $match")
+                Timber.tag(TAG).d("${song.id} vs ${candidate.id} in ${System.currentTimeMillis() - started} ms: $match")
                 if (match != null) return MusicVideoState.Ready(candidate.id, match.segments)
             } catch (e: CancellationException) {
                 throw e
@@ -203,7 +247,7 @@ object MusicVideoRepository {
                 )
             }
 
-    private suspend fun audioData(context: Context, videoId: String, hints: ContentHints) =
+    private suspend fun playbackData(context: Context, videoId: String, hints: ContentHints) =
         InnerTubeXPlayer.playerResponseForPlayback(
             videoId,
             audioQuality = AudioQuality.OPUS,
@@ -211,18 +255,25 @@ object MusicVideoRepository {
             contentHints = hints,
         )
 
-    private suspend fun fingerprint(context: Context, videoId: String, data: InnerTubeXPlayer.PlaybackData): Fingerprint {
+    private suspend fun fingerprint(context: Context, videoId: String, hints: ContentHints): Fingerprint {
         val directory = File(context.cacheDir, "musicvideo").apply { mkdirs() }
         val file = File.createTempFile("audio", ".tmp", directory)
         try {
-            download(data, file)
+            var started = System.currentTimeMillis()
+            Timber.tag(TAG).d("$videoId: downloading audio")
+            withWorkingClient(context, videoId, hints) { download(it, file) }
+            Timber.tag(TAG).d("$videoId: ${file.length() / 1024} KB in ${System.currentTimeMillis() - started} ms, decoding")
+            started = System.currentTimeMillis()
             val builder = FingerprintBuilder()
             val task = currentCoroutineContext().job
             AutomixAnalyzer(directory, { emptyList() }).decode(file.absolutePath, 0.0, Double.MAX_VALUE) { mono, count, rate, _ ->
                 task.ensureActive()
                 builder.push(mono, count, rate)
             }
-            return builder.build().also { check(it.frames > 0) { "no audio decoded for $videoId" } }
+            val print = builder.build()
+            Timber.tag(TAG).d("$videoId: decoded ${print.frames / 20} s in ${System.currentTimeMillis() - started} ms")
+            check(print.frames > 0) { "no audio decoded for $videoId" }
+            return print
         } finally {
             file.delete()
         }
@@ -233,7 +284,7 @@ object MusicVideoRepository {
             VideoStream(
                 url = data.streamUrl,
                 headers = data.streamHeaders,
-                chunkSize = if (data.requireBoundedRange || data.useRangeChunks) data.rangeChunkSizeBytes else 0L,
+                chunkSize = chunkSizeFor(data, data.format.contentLength),
                 contentLength = data.format.contentLength,
                 expiresAtMillis = 0L,
             )

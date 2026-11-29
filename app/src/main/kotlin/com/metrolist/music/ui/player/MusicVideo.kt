@@ -69,7 +69,8 @@ import kotlin.math.abs
 
 private const val SYNC_INTERVAL_MS = 250L
 private const val SEEK_COOLDOWN_MS = 1_500L
-private const val SEEK_LEAD_MS = 300L
+private const val SEEK_LEAD_MS = 500L
+private const val MAX_SEEK_LEAD_MS = 8_000L
 
 /**
  * What moves on top of the artwork: the music video when "Video" is selected and one was found,
@@ -152,6 +153,7 @@ private fun MusicVideo(
     DisposableEffect(videoPlayer) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
+                Timber.tag("MusicVideo").d("${match.videoId}: first frame shown")
                 firstFrameRendered = true
             }
 
@@ -175,6 +177,7 @@ private fun MusicVideo(
 
     LaunchedEffect(videoPlayer, match, lifecycleOwner) {
         var lastSeek = 0L
+        var lead = SEEK_LEAD_MS
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
                 while (true) {
@@ -184,22 +187,30 @@ private fun MusicVideo(
                     inRange = audio.currentMediaItem?.mediaId == songId &&
                         target >= 0L && (length == C.TIME_UNSET || target < length)
                     val playing = inRange && audio.isPlaying
-                    videoPlayer.playWhenReady = playing
+                    var hold = false
                     if (inRange) {
                         val drift = target - videoPlayer.currentPosition
                         val now = SystemClock.elapsedRealtime()
+                        // A video that is a little ahead just waits for the song, which never stutters.
+                        hold = playing && drift < -300L
                         val settled = lastSeek == 0L ||
                             (videoPlayer.playbackState != Player.STATE_BUFFERING && now - lastSeek > SEEK_COOLDOWN_MS)
-                        if (abs(drift) > (if (playing) 700L else 120L) && settled) {
-                            // Aim slightly ahead while playing, since the song moves on during the seek.
-                            videoPlayer.seekTo(target + if (playing) SEEK_LEAD_MS else 0L)
+                        val tooFar = if (playing) drift > 700L || drift < -MAX_SEEK_LEAD_MS - 1_000L else abs(drift) > 120L
+                        if (tooFar && settled) {
+                            // Still behind right after a seek means loading takes longer than the head start
+                            // given, so give more next time instead of seeking again and again.
+                            if (playing && drift > 0L && now - lastSeek < 15_000L) {
+                                lead = (lead + drift).coerceAtMost(MAX_SEEK_LEAD_MS)
+                            }
+                            videoPlayer.seekTo(target + if (playing) lead else 0L)
                             lastSeek = now
                         }
-                        // Small differences are closed by nudging the speed, which does not stutter like seeking.
-                        val correction = if (playing && abs(drift) > 60L) (drift / 2000f).coerceIn(-0.1f, 0.1f) else 0f
+                        // Small differences are closed by nudging the speed.
+                        val correction = if (playing && abs(drift) in 60L..700L) (drift / 2000f).coerceIn(-0.1f, 0.1f) else 0f
                         val speed = audio.playbackParameters.speed * (1f + correction)
                         if (abs(videoPlayer.playbackParameters.speed - speed) > 0.005f) videoPlayer.setPlaybackSpeed(speed)
                     }
+                    videoPlayer.playWhenReady = playing && !hold
                     delay(SYNC_INTERVAL_MS)
                 }
             } finally {
