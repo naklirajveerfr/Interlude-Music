@@ -3914,20 +3914,28 @@ class MusicService :
         try {
             player.addMediaItem(index + 1, item)
             player.seekTo(index + 1, positionMs)
-            player.removeMediaItem(index)
-            if (shuffleOrder != null && shuffleOrder.size == player.mediaItemCount) {
-                player.setShuffleOrder(DefaultShuffleOrder(shuffleOrder, System.currentTimeMillis()))
-            }
             player.prepare()
         } finally {
             swappingAudio = false
             sleepTimer?.songUnchanged = false
         }
-        previousMediaItemIndex = player.currentMediaItemIndex
-        mixReadyKey = null
-        cancelAutomixRamp(restoreSpeed = true)
-        updateMixStatus()
-        if (cachedPersistentQueue) saveQueueToDisk()
+
+        // The old item has to go in a later turn of the main thread. Removing it in the same turn as the
+        // seek moves the current item's index while Media3 has yet to report the seek, and its playback
+        // statistics then crash.
+        val target = player
+        Handler(target.applicationLooper).post {
+            if (target !== player || index >= target.mediaItemCount || target.getMediaItemAt(index) != old) return@post
+            target.removeMediaItem(index)
+            if (shuffleOrder != null && shuffleOrder.size == target.mediaItemCount) {
+                target.setShuffleOrder(DefaultShuffleOrder(shuffleOrder, System.currentTimeMillis()))
+            }
+            previousMediaItemIndex = target.currentMediaItemIndex
+            mixReadyKey = null
+            cancelAutomixRamp(restoreSpeed = true)
+            updateMixStatus()
+            if (cachedPersistentQueue) saveQueueToDisk()
+        }
     }
 
     private fun createCacheDataSource(): CacheDataSource.Factory =
