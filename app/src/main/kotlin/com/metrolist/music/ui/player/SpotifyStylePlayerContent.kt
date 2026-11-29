@@ -172,7 +172,7 @@ fun SpotifyStylePlayerContent(
                 crop = true,
                 allowSpotify = true,
                 videoBackdrop = Color.Black,
-                // Just under the Song / Video switch.
+                // The highest point the video is raised toward: just under the Song / Video switch.
                 videoTop = if (albumName != null) 112.dp else 68.dp,
                 onVideoShowing = { videoShowing = it },
             )

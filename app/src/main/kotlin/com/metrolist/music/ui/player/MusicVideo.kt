@@ -17,14 +17,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,9 +53,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -99,10 +105,10 @@ private const val AMBIENT_FADE_MS = 800
 
 /**
  * What moves on top of the artwork: the music video when "Video" is selected and one was found,
- * otherwise the animated canvas.
+ * otherwise the animated canvas. A loading indicator covers the wait for the video.
  *
- * With [videoTop] set, the video is not centred but sits that far below the status bar, lit around its edges
- * by its own colours. [onVideoShowing] says whether the video is the thing on screen.
+ * With [videoTop] set, the video is raised to halfway between the middle and that far below the status bar,
+ * and lit around its edges by its own colours. [onVideoShowing] says whether the video is the thing on screen.
  */
 @Composable
 fun PlayerMotionOverlay(
@@ -128,13 +134,55 @@ fun PlayerMotionOverlay(
     }
 
     val songId = song?.id
-    val match = if (videoMode) states[songId] as? MusicVideoState.Ready else null
+    val state = if (videoMode) states[songId] else null
+    val match = state as? MusicVideoState.Ready
+    // The video that has got as far as drawing a picture.
+    var loadedVideo by remember { mutableStateOf<String?>(null) }
     if (songId != null && match != null) {
         key(songId, match.videoId) {
-            MusicVideo(songId, match, videoBackdrop, modifier, videoTop, onVideoShowing)
+            MusicVideo(songId, match, videoBackdrop, modifier, videoTop, onVideoShowing) { loaded ->
+                if (loaded) {
+                    loadedVideo = match.videoId
+                } else if (loadedVideo == match.videoId) {
+                    loadedVideo = null
+                }
+            }
         }
     } else {
         CanvasArtworkOverlay(title, artist, isPlaying, modifier, crop, allowSpotify)
+    }
+    VideoLoading(
+        visible = state == MusicVideoState.Searching || (match != null && loadedVideo != match.videoId),
+        top = videoTop,
+        modifier = modifier,
+    )
+}
+
+/** The loading indicator the lyrics use, centred on the place the video will appear. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun VideoLoading(visible: Boolean, top: Dp?, modifier: Modifier = Modifier) {
+    // Starting hidden makes it fade in even when it is already due on the first frame.
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = visible
+    Box(modifier, contentAlignment = videoAlignment(top)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
+            AnimatedVisibility(visibleState = visibility, enter = fadeIn(), exit = fadeOut()) {
+                ContainedLoadingIndicator()
+            }
+        }
+    }
+}
+
+/** Where the video goes: the middle, or with [top] set, halfway from the middle up to [top] below the status bar. */
+@Composable
+private fun videoAlignment(top: Dp?): Alignment {
+    if (top == null) return Alignment.Center
+    val density = LocalDensity.current
+    val highest = WindowInsets.statusBars.getTop(density) + with(density) { top.roundToPx() }
+    return Alignment { size, space, _ ->
+        val middle = (space.height - size.height) / 2
+        IntOffset((space.width - size.width) / 2, ((middle + highest) / 2).coerceAtLeast(highest))
     }
 }
 
@@ -192,6 +240,7 @@ private fun MusicVideo(
     modifier: Modifier,
     top: Dp?,
     onShowing: (Boolean) -> Unit,
+    onLoaded: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -301,8 +350,15 @@ private fun MusicVideo(
 
     val showing = firstFrameRendered && inRange && !casting
     val report by rememberUpdatedState(onShowing)
+    val reportLoaded by rememberUpdatedState(onLoaded)
     LaunchedEffect(showing) { report(showing) }
-    DisposableEffect(Unit) { onDispose { report(false) } }
+    LaunchedEffect(firstFrameRendered) { reportLoaded(firstFrameRendered) }
+    DisposableEffect(Unit) {
+        onDispose {
+            report(false)
+            reportLoaded(false)
+        }
+    }
 
     val alpha by animateFloatAsState(
         targetValue = if (showing) 1f else 0f,
@@ -310,17 +366,14 @@ private fun MusicVideo(
         label = "musicVideoAlpha",
     )
 
-    Box(
-        modifier.alpha(alpha).background(backdrop),
-        contentAlignment = if (top == null) Alignment.Center else Alignment.TopCenter,
-    ) {
+    Box(modifier.alpha(alpha).background(backdrop), contentAlignment = videoAlignment(top)) {
         val placement =
             if (top == null) {
                 Modifier
             } else {
                 // A tall video is kept clear of the controls underneath.
                 val maxHeight = (LocalConfiguration.current.screenHeightDp * MAX_TOP_VIDEO_HEIGHT).dp
-                Modifier.statusBarsPadding().padding(top = top).heightIn(max = maxHeight)
+                Modifier.heightIn(max = maxHeight)
             }
         Box(placement.aspectRatio(aspect)) {
             if (top != null) AmbientGlow(textureView, showing, Modifier.matchParentSize())
