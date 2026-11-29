@@ -35,7 +35,11 @@ sealed interface MusicVideoState {
     /** [segments] maps song time to video time; empty when the song is the video's own audio. */
     data class Ready(val videoId: String, val segments: List<VideoSegment>) : MusicVideoState
 
+    /** There is no video to try for this song. */
     data object Unavailable : MusicVideoState
+
+    /** Videos were found, but none of them plays this recording. */
+    data object NoMatch : MusicVideoState
 
     /** Something went wrong (usually the network), so it is worth asking again. */
     data object Failed : MusicVideoState
@@ -130,6 +134,7 @@ object MusicVideoRepository {
         }
 
     private suspend fun find(context: Context, song: MediaMetadata): MusicVideoState {
+        Timber.tag(TAG).d("looking for a video for ${song.id}: ${song.title}")
         val original = audioData(context, song.id, ContentHints(isExplicit = song.explicit)).getOrThrow()
         // The queue does not always know the type; the player response does.
         val type = original.videoDetails?.musicVideoType
@@ -141,24 +146,18 @@ object MusicVideoRepository {
 
         val artists = song.artists.map { it.name }
         val query = "${song.title} ${artists.firstOrNull().orEmpty()}".trim()
-        val results =
-            YouTube
-                .search(query, YouTube.SearchFilter.FILTER_VIDEO)
-                .getOrThrow()
-                .items
-                .filterIsInstance<SongItem>()
-                .filter { it.id != song.id }
-                .map { item ->
-                    VideoCandidate(
-                        id = item.id,
-                        title = item.title,
-                        artists = item.artists.map { it.name },
-                        durationSec = item.duration,
-                        isOfficial = item.musicVideoType == "MUSIC_VIDEO_TYPE_OMV",
-                    )
-                }
-        val candidates = VideoCandidates.rank(song.title, artists, duration, results).take(MAX_CANDIDATES)
-        if (candidates.isEmpty()) return MusicVideoState.Unavailable
+        var results = search(query, song.id)
+        var ranked = VideoCandidates.rank(song.title, artists, duration, results)
+        if (ranked.size < MAX_CANDIDATES) {
+            results = (results + search("$query official video", song.id)).distinctBy { it.id }
+            ranked = VideoCandidates.rank(song.title, artists, duration, results)
+        }
+        val candidates = ranked.take(MAX_CANDIDATES)
+        Timber.tag(TAG).d("${results.size} results, trying ${candidates.map { "${it.id} ${it.title}" }}")
+        if (candidates.isEmpty()) {
+            results.forEach { Timber.tag(TAG).d("skipped ${it.id} ${it.title} (${it.durationSec}s, song ${duration}s)") }
+            return MusicVideoState.Unavailable
+        }
 
         val songPrint = fingerprint(context, song.id, original)
         var error: Exception? = null
@@ -168,7 +167,12 @@ object MusicVideoRepository {
                 val data = audioData(context, candidate.id, ContentHints()).getOrThrow()
                 val videoPrint = fingerprint(context, candidate.id, data)
                 val task = currentCoroutineContext().job
-                val match = AudioAligner.align(songPrint, videoPrint) { task.ensureActive() }
+                val match =
+                    AudioAligner.align(
+                        songPrint,
+                        videoPrint,
+                        onCoverage = { Timber.tag(TAG).d("${candidate.id}: ${(it * 100).toInt()}% of the song matched") },
+                    ) { task.ensureActive() }
                 Timber.tag(TAG).d("${song.id} vs ${candidate.id}: $match")
                 if (match != null) return MusicVideoState.Ready(candidate.id, match.segments)
             } catch (e: CancellationException) {
@@ -179,13 +183,30 @@ object MusicVideoRepository {
             }
         }
         // A candidate that could not be checked might still be the right one.
-        return if (error != null) MusicVideoState.Failed else MusicVideoState.Unavailable
+        return if (error != null) MusicVideoState.Failed else MusicVideoState.NoMatch
     }
+
+    private suspend fun search(query: String, songId: String): List<VideoCandidate> =
+        YouTube
+            .search(query, YouTube.SearchFilter.FILTER_VIDEO)
+            .getOrThrow()
+            .items
+            .filterIsInstance<SongItem>()
+            .filter { it.id != songId }
+            .map { item ->
+                VideoCandidate(
+                    id = item.id,
+                    title = item.title,
+                    artists = item.artists.map { it.name },
+                    durationSec = item.duration,
+                    isOfficial = item.musicVideoType == "MUSIC_VIDEO_TYPE_OMV",
+                )
+            }
 
     private suspend fun audioData(context: Context, videoId: String, hints: ContentHints) =
         InnerTubeXPlayer.playerResponseForPlayback(
             videoId,
-            audioQuality = AudioQuality.LOW,
+            audioQuality = AudioQuality.OPUS,
             connectivityManager = connectivity(context),
             contentHints = hints,
         )

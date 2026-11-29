@@ -153,7 +153,12 @@ object AudioAligner {
     }
 
     /** Returns null when the two are not the same recording for most of the song. */
-    fun align(song: Fingerprint, video: Fingerprint, checkCancelled: () -> Unit = {}): Alignment? {
+    fun align(
+        song: Fingerprint,
+        video: Fingerprint,
+        onCoverage: (Float) -> Unit = {},
+        checkCancelled: () -> Unit = {},
+    ): Alignment? {
         val length = minOf(WINDOW, song.frames, video.frames)
         if (length < WINDOW / 4) return null
 
@@ -174,6 +179,7 @@ object AudioAligner {
         val path = bestPath(windows)
         val matched = path.indices.filter { path[it].score >= MIN_MATCH }
         val coverage = matched.size.toFloat() / usable
+        onCoverage(coverage)
         if (coverage < MIN_COVERAGE) return null
 
         val runs = ArrayList<Run>()

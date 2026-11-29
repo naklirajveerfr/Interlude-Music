@@ -621,7 +621,7 @@ private fun ThumbnailItem(
                         isPlaying = canvasIsPlaying,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    SongVideoToggle(Modifier.align(Alignment.BottomCenter).padding(10.dp))
+                    SongVideoToggle(Modifier.align(Alignment.BottomCenter).padding(10.dp), noteAbove = true)
                 }
             }
         }

@@ -228,7 +228,8 @@ fun SpotifyStylePlayerContent(
             SongVideoToggle(
                 Modifier.align(Alignment.TopCenter)
                     .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }
-                    .statusBarsPadding().padding(top = 60.dp),
+                    // Without a "Playing from" header the switch takes its place in the top bar.
+                    .statusBarsPadding().padding(top = if (albumName != null) 60.dp else 11.dp),
             )
         }
 

@@ -4,8 +4,12 @@ package com.metrolist.music.ui.player
 
 import android.os.SystemClock
 import android.view.TextureView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -224,7 +228,7 @@ private fun MusicVideo(
 
 /** The "Song / Video" switch shown in the player, with a short note while there is no video to show. */
 @Composable
-fun SongVideoToggle(modifier: Modifier = Modifier) {
+fun SongVideoToggle(modifier: Modifier = Modifier, noteAbove: Boolean = false) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
     var videoMode by rememberPreference(MusicVideoModeKey, false)
@@ -233,7 +237,44 @@ fun SongVideoToggle(modifier: Modifier = Modifier) {
     val current = song ?: return
     if (current.isEpisode) return
 
+    val note = if (!videoMode) {
+        null
+    } else {
+        when (states[current.id]) {
+            MusicVideoState.Searching -> R.string.music_video_searching
+            MusicVideoState.Unavailable -> R.string.music_video_unavailable
+            MusicVideoState.NoMatch -> R.string.music_video_no_match
+            MusicVideoState.Failed -> R.string.music_video_failed
+            else -> null
+        }
+    }
+    // The text is remembered so that it is still there while the note fades out.
+    val shown = remember { object { var text = R.string.music_video_searching } }
+    if (note != null) shown.text = note
+    // Starting hidden makes the note fade in even when it is already due on the first frame.
+    val noteVisibility = remember { MutableTransitionState(false) }
+    noteVisibility.targetState = note != null
+
+    val noteContent: @Composable () -> Unit = {
+        AnimatedVisibility(
+            visibleState = noteVisibility,
+            enter = fadeIn(tween(durationMillis = 500)),
+            exit = fadeOut(tween(durationMillis = 300)),
+        ) {
+            Text(
+                stringResource(shown.text),
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    }
+
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (noteAbove) noteContent()
         Row(
             Modifier
                 .clip(CircleShape)
@@ -248,27 +289,7 @@ fun SongVideoToggle(modifier: Modifier = Modifier) {
                 MusicVideoRepository.request(context, current)
             }
         }
-        val note = if (!videoMode) {
-            null
-        } else {
-            when (states[current.id]) {
-                MusicVideoState.Searching -> R.string.music_video_searching
-                MusicVideoState.Unavailable -> R.string.music_video_unavailable
-                MusicVideoState.Failed -> R.string.music_video_failed
-                else -> null
-            }
-        }
-        if (note != null) {
-            Text(
-                stringResource(note),
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
+        if (!noteAbove) noteContent()
     }
 }
 

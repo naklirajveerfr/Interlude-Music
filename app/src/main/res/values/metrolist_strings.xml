@@ -1119,6 +1119,7 @@
     <string name="music_video_video">Video</string>
     <string name="music_video_searching">Finding video…</string>
     <string name="music_video_unavailable">No video found</string>
+    <string name="music_video_no_match">No video matched this song\'s audio</string>
     <string name="music_video_failed">Couldn\'t load video. Tap Video to retry</string>
     <string name="use_canvas_desc">Animate album artwork while playing</string>
     <string name="canvas_source">Canvas source</string>

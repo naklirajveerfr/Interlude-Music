@@ -16,6 +16,8 @@ object VideoCandidates {
         setOf("lyric", "lyrics", "lyrical", "audio", "karaoke", "reaction", "status", "teaser", "trailer", "visualizer", "visualiser", "jukebox")
     private val otherVersion =
         setOf("cover", "instrumental", "slowed", "reverb", "sped", "lofi", "remix", "mashup", "live", "8d", "dance", "tutorial")
+    // "Song - Remastered 2011" and "Song feat. X" are still just "Song" in a video's title.
+    private val suffix = Regex("""(\s[-–|]\s.*\b(remaster(ed)?|version|from|edit|mono|stereo)\b.*|\s(feat|ft)\.?\s.*)$""", RegexOption.IGNORE_CASE)
     private val brackets = Regex("""\([^)]*\)|\[[^]]*]""")
     // Marks (\p{M}) must stay, or Hindi and Punjabi words fall apart at their vowel signs.
     private val separators = Regex("""[^\p{L}\p{M}\p{N}]+""")
@@ -28,7 +30,8 @@ object VideoCandidates {
         durationSec: Int,
         candidates: List<VideoCandidate>,
     ): List<VideoCandidate> {
-        val titleWords = words(title.replace(brackets, " ")).ifEmpty { words(title) }
+        val plain = title.replace(brackets, " ").replace(suffix, "")
+        val titleWords = words(plain).ifEmpty { words(title) }
         if (titleWords.isEmpty()) return emptyList()
         val ownWords = words(title).toSet()
         val artistWords = artists.map(::words).filter { it.isNotEmpty() }
