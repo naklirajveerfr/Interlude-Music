@@ -138,6 +138,9 @@ fun SpotifyStylePlayerContent(
     // Hoist the density lookup and reuse the RenderEffect while the animated radius is unchanged.
     val blurRadiusPx = with(LocalDensity.current) { 24.dp.toPx() }
     val blurCache = remember { object { var radius = Float.NaN; var effect: RenderEffect? = null } }
+    // A video stands on plain black, where the scrims would only dull it and its glow.
+    var videoShowing by remember { mutableStateOf(false) }
+    val scrim = animateFloatAsState(if (videoShowing) 0f else 1f, tween(300), label = "scrim")
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
         Box(
@@ -168,7 +171,10 @@ fun SpotifyStylePlayerContent(
                 modifier = Modifier.fillMaxSize(),
                 crop = true,
                 allowSpotify = true,
-                videoBackdrop = Color.Black.copy(alpha = 0.7f),
+                videoBackdrop = Color.Black,
+                // Just under the Song / Video switch.
+                videoTop = if (albumName != null) 112.dp else 68.dp,
+                onVideoShowing = { videoShowing = it },
             )
         }
         Box(
@@ -179,12 +185,12 @@ fun SpotifyStylePlayerContent(
         // Scrims keep the white text readable on bright videos.
         Box(
             Modifier.fillMaxWidth().height(160.dp).align(Alignment.TopCenter)
-                .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }
+                .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) * scrim.value }
                 .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))),
         )
         Box(
             Modifier.fillMaxWidth().height(380.dp).align(Alignment.BottomCenter)
-                .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }
+                .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) * scrim.value }
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))),
         )
 

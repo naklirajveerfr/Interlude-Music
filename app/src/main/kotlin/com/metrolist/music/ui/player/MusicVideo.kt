@@ -2,9 +2,11 @@
 
 package com.metrolist.music.ui.player
 
+import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -16,7 +18,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -32,15 +37,21 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -63,6 +74,7 @@ import com.metrolist.music.video.MusicVideoRepository
 import com.metrolist.music.video.MusicVideoState
 import com.metrolist.music.video.VideoAudio
 import com.metrolist.music.video.VideoStream
+import com.metrolist.music.video.ambientColors
 import com.metrolist.music.video.videoAudioId
 import com.metrolist.music.video.videoPositionMs
 import com.metrolist.music.video.videoStreamDataSourceFactory
@@ -77,10 +89,20 @@ private const val SEEK_LEAD_MS = 500L
 private const val MAX_SEEK_LEAD_MS = 8_000L
 private const val AUDIO_SWITCH_ATTEMPTS = 10
 private const val AUDIO_SWITCH_RETRY_MS = 2_000L
+private const val MAX_TOP_VIDEO_HEIGHT = 0.45f
+private const val AMBIENT_STRENGTH = 0.3f
+private const val AMBIENT_COLUMNS = 3
+private const val AMBIENT_SAMPLE_WIDTH = 12
+private const val AMBIENT_SAMPLE_HEIGHT = 8
+private const val AMBIENT_INTERVAL_MS = 400L
+private const val AMBIENT_FADE_MS = 800
 
 /**
  * What moves on top of the artwork: the music video when "Video" is selected and one was found,
  * otherwise the animated canvas.
+ *
+ * With [videoTop] set, the video is not centred but sits that far below the status bar, lit around its edges
+ * by its own colours. [onVideoShowing] says whether the video is the thing on screen.
  */
 @Composable
 fun PlayerMotionOverlay(
@@ -91,6 +113,8 @@ fun PlayerMotionOverlay(
     crop: Boolean = false,
     allowSpotify: Boolean = false,
     videoBackdrop: Color = Color.Black,
+    videoTop: Dp? = null,
+    onVideoShowing: (Boolean) -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
@@ -107,7 +131,7 @@ fun PlayerMotionOverlay(
     val match = if (videoMode) states[songId] as? MusicVideoState.Ready else null
     if (songId != null && match != null) {
         key(songId, match.videoId) {
-            MusicVideo(songId, match, videoBackdrop, modifier)
+            MusicVideo(songId, match, videoBackdrop, modifier, videoTop, onVideoShowing)
         }
     } else {
         CanvasArtworkOverlay(title, artist, isPlaying, modifier, crop, allowSpotify)
@@ -165,7 +189,9 @@ private fun MusicVideo(
     songId: String,
     match: MusicVideoState.Ready,
     backdrop: Color,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
+    top: Dp?,
+    onShowing: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -273,22 +299,95 @@ private fun MusicVideo(
         }
     }
 
+    val showing = firstFrameRendered && inRange && !casting
+    val report by rememberUpdatedState(onShowing)
+    LaunchedEffect(showing) { report(showing) }
+    DisposableEffect(Unit) { onDispose { report(false) } }
+
     val alpha by animateFloatAsState(
-        targetValue = if (firstFrameRendered && inRange && !casting) 1f else 0f,
+        targetValue = if (showing) 1f else 0f,
         animationSpec = tween(durationMillis = 300),
         label = "musicVideoAlpha",
     )
 
-    Box(modifier.alpha(alpha).background(backdrop), contentAlignment = Alignment.Center) {
-        key(textureView) {
-            AndroidView(
-                factory = { textureView },
-                update = { videoPlayer.setVideoTextureView(it) },
-                onRelease = { videoPlayer.clearVideoTextureView(it) },
-                modifier = Modifier.aspectRatio(aspect),
-            )
+    Box(
+        modifier.alpha(alpha).background(backdrop),
+        contentAlignment = if (top == null) Alignment.Center else Alignment.TopCenter,
+    ) {
+        val placement =
+            if (top == null) {
+                Modifier
+            } else {
+                // A tall video is kept clear of the controls underneath.
+                val maxHeight = (LocalConfiguration.current.screenHeightDp * MAX_TOP_VIDEO_HEIGHT).dp
+                Modifier.statusBarsPadding().padding(top = top).heightIn(max = maxHeight)
+            }
+        Box(placement.aspectRatio(aspect)) {
+            if (top != null) AmbientGlow(textureView, showing, Modifier.matchParentSize())
+            key(textureView) {
+                AndroidView(
+                    factory = { textureView },
+                    update = { videoPlayer.setVideoTextureView(it) },
+                    onRelease = { videoPlayer.clearVideoTextureView(it) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
+}
+
+/** Soft light spilling above and below the video, in the colours it is showing. */
+@Composable
+private fun AmbientGlow(video: TextureView, active: Boolean, modifier: Modifier = Modifier) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var sampled by remember(video) { mutableStateOf(List(AMBIENT_COLUMNS * 2) { Color.Black }) }
+
+    LaunchedEffect(video, active, lifecycleOwner) {
+        if (!active) return@LaunchedEffect
+        // A tiny copy of the frame is enough for colours and cheap to take.
+        val frame = Bitmap.createBitmap(AMBIENT_SAMPLE_WIDTH, AMBIENT_SAMPLE_HEIGHT, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(AMBIENT_SAMPLE_WIDTH * AMBIENT_SAMPLE_HEIGHT)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                if (video.isAvailable) {
+                    video.getBitmap(frame)
+                    frame.getPixels(pixels, 0, AMBIENT_SAMPLE_WIDTH, 0, 0, AMBIENT_SAMPLE_WIDTH, AMBIENT_SAMPLE_HEIGHT)
+                    sampled =
+                        ambientColors(pixels, AMBIENT_SAMPLE_WIDTH, AMBIENT_SAMPLE_HEIGHT, AMBIENT_COLUMNS)
+                            .map { Color(it) }
+                }
+                delay(AMBIENT_INTERVAL_MS)
+            }
+        }
+    }
+
+    // Easing from one sample to the next keeps cuts in the video from flashing.
+    val colors = sampled.map { animateColorAsState(it, tween(AMBIENT_FADE_MS), label = "ambient") }
+    Box(
+        modifier.drawBehind {
+            val radius = size.width * 0.55f
+            colors.forEachIndexed { index, color ->
+                val center =
+                    Offset(
+                        x = size.width * (index % AMBIENT_COLUMNS + 0.5f) / AMBIENT_COLUMNS,
+                        y = if (index < AMBIENT_COLUMNS) 0f else size.height,
+                    )
+                val light = color.value
+                drawCircle(
+                    brush =
+                        Brush.radialGradient(
+                            0f to light.copy(alpha = AMBIENT_STRENGTH),
+                            0.5f to light.copy(alpha = AMBIENT_STRENGTH * 0.4f),
+                            1f to light.copy(alpha = 0f),
+                            center = center,
+                            radius = radius,
+                        ),
+                    radius = radius,
+                    center = center,
+                )
+            }
+        },
+    )
 }
 
 /** The "Song / Video" switch shown in the player, with a short note while there is no video to show. */
