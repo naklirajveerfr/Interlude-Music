@@ -58,6 +58,7 @@ import com.metrolist.music.playback.alarm.MusicAlarmEntry
 import com.metrolist.music.playback.alarm.MusicAlarmScheduler
 import com.metrolist.music.playback.alarm.MusicAlarmStore
 import com.metrolist.music.ui.component.DefaultDialog
+import com.metrolist.music.ui.component.timePickerDialogWidth
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 import kotlinx.coroutines.Dispatchers
@@ -290,6 +291,7 @@ private fun AlarmTimePickerDialog(
     DefaultDialog(
         title = { Text(title) },
         onDismiss = onDismiss,
+        maxWidth = timePickerDialogWidth(),
         buttons = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))

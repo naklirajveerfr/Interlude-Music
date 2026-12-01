@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.music.LocalDatabase
 import com.metrolist.music.di.LyricsHelperEntryPoint
 import com.metrolist.music.lyrics.LyricsProviderRegistry
+import com.metrolist.music.ui.component.FrostedAlertDialog
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +66,7 @@ fun SongLyricsProviderDialog(
         onDone()
     }
 
-    AlertDialog(
+    FrostedAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Lyric provider", style = MaterialTheme.typography.titleMedium) },
         text = {

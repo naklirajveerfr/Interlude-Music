@@ -104,6 +104,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -2047,13 +2048,14 @@ fun OriginalLyrics(
                 }
             }
 
-            BasicAlertDialog(onDismissRequest = { showColorPickerDialog = false }) {
+            BasicAlertDialog(
+                onDismissRequest = { showColorPickerDialog = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = dialogContainerColor()),
+                    modifier = Modifier.dialogPanel(RoundedCornerShape(20.dp)),
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,

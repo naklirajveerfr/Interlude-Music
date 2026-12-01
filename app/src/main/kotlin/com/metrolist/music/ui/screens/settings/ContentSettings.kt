@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -100,6 +99,7 @@ import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 import com.metrolist.music.ui.component.DraggableLyricsProviderItem
 import com.metrolist.music.ui.component.DraggableLyricsProviderList
+import com.metrolist.music.ui.component.FrostedAlertDialog
 import com.metrolist.music.lyrics.LyricsProviderRegistry
 import com.metrolist.music.ui.utils.backToMain
 import com.metrolist.music.utils.rememberEnumPreference
@@ -201,7 +201,7 @@ fun ContentSettings(
         var tempProxyPassword by rememberSaveable { mutableStateOf(proxyPassword) }
         var authEnabled by rememberSaveable { mutableStateOf(proxyUsername.isNotBlank() || proxyPassword.isNotBlank()) }
 
-        AlertDialog(
+        FrostedAlertDialog(
             onDismissRequest = { showProxyConfigurationDialog = false },
             title = {
                 Text(stringResource(R.string.config_proxy))
@@ -377,7 +377,7 @@ fun ContentSettings(
     }
 
     if (showProviderSelectionDialog) {
-        AlertDialog(
+        FrostedAlertDialog(
             onDismissRequest = { showProviderSelectionDialog = false },
             title = { Text(stringResource(R.string.lyrics_provider_selection)) },
             text = {
@@ -697,7 +697,7 @@ fun ContentSettings(
     if (showTopLengthDialog) {
         var tempLength by rememberSaveable { mutableFloatStateOf(lengthTop.toFloat()) }
 
-        AlertDialog(
+        FrostedAlertDialog(
             onDismissRequest = { showTopLengthDialog = false },
             title = { Text(stringResource(R.string.top_length)) },
             text = {
@@ -766,7 +766,7 @@ fun ContentSettings(
             )
         }
 
-        AlertDialog(
+        FrostedAlertDialog(
             onDismissRequest = { showProviderPriorityDialog = false },
             title = { Text(stringResource(R.string.lyrics_provider_priority)) },
             text = {

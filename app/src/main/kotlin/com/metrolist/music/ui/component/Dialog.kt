@@ -5,6 +5,7 @@
 
 package com.metrolist.music.ui.component
 
+import android.content.res.Configuration
 import com.metrolist.music.ui.theme.LocalFrostedUi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,13 +21,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -48,15 +52,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import com.metrolist.music.ui.theme.glass
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import com.metrolist.music.ui.icons.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -64,6 +71,70 @@ import com.metrolist.music.LocalNavController
 import com.metrolist.music.R
 import com.metrolist.music.ui.screens.settings.AccountSettings
 import kotlinx.coroutines.delay
+
+/** Widest a dialog gets: just enough for the 256dp time picker and its padding. */
+private val DialogPanelMaxWidth = 304.dp
+private val DialogPanelMargin = 24.dp
+private val ListDialogMaxHeight = 520.dp
+private const val DialogGlassAlpha = 0.78f
+
+/** The time picker lays out side by side in landscape, so its dialog needs more width there. */
+@Composable
+fun timePickerDialogWidth(): Dp =
+    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        560.dp
+    } else {
+        DialogPanelMaxWidth
+    }
+
+/** Size and frosted glass background shared by the app's dialogs. */
+@Composable
+fun Modifier.dialogPanel(
+    shape: Shape = AlertDialogDefaults.shape,
+    maxWidth: Dp = DialogPanelMaxWidth,
+): Modifier =
+    this
+        .padding(DialogPanelMargin)
+        .widthIn(max = maxWidth)
+        .glass(shape, tint = MaterialTheme.colorScheme.surfaceContainerHigh, tintAlpha = DialogGlassAlpha)
+
+/** Fill for a [dialogPanel]. It stays clear with frosted glass on, so the blur shows through. */
+@Composable
+fun dialogContainerColor(): Color =
+    if (LocalFrostedUi.current) Color.Transparent else AlertDialogDefaults.containerColor
+
+/** [AlertDialog] with the app's compact, frosted glass panel. */
+@Composable
+fun FrostedAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
+) {
+    val titleStyle = MaterialTheme.typography.titleLarge
+    val smallerTitle: (@Composable () -> Unit)? =
+        if (title == null) {
+            null
+        } else {
+            { ProvideTextStyle(titleStyle, title) }
+        }
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        modifier = modifier.dialogPanel(),
+        dismissButton = dismissButton,
+        icon = icon,
+        title = smallerTitle,
+        text = text,
+        containerColor = dialogContainerColor(),
+        tonalElevation = if (LocalFrostedUi.current) 0.dp else AlertDialogDefaults.TonalElevation,
+        properties = properties,
+    )
+}
 
 @Composable
 fun DefaultDialog(
@@ -73,6 +144,7 @@ fun DefaultDialog(
     title: (@Composable () -> Unit)? = null,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    maxWidth: Dp = DialogPanelMaxWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -80,16 +152,16 @@ fun DefaultDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.padding(24.dp).glass(AlertDialogDefaults.shape, tintAlpha = 0.55f),
+            modifier = Modifier.dialogPanel(maxWidth = maxWidth),
             shape = AlertDialogDefaults.shape,
-            color = if (LocalFrostedUi.current) Color.Transparent else AlertDialogDefaults.containerColor,
+            color = dialogContainerColor(),
             tonalElevation = if (LocalFrostedUi.current) 0.dp else AlertDialogDefaults.TonalElevation,
         ) {
             Column(
                 horizontalAlignment = horizontalAlignment,
                 modifier =
                     modifier
-                        .padding(24.dp),
+                        .padding(20.dp),
             ) {
                 if (icon != null) {
                     CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.iconContentColor) {
@@ -100,11 +172,11 @@ fun DefaultDialog(
                         }
                     }
 
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
                 if (title != null) {
                     CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.titleContentColor) {
-                        ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                        ProvideTextStyle(MaterialTheme.typography.titleLarge) {
                             Box(
                                 // Align the title to the center when an icon is present.
                                 Modifier.align(if (icon == null) Alignment.Start else Alignment.CenterHorizontally),
@@ -114,13 +186,13 @@ fun DefaultDialog(
                         }
                     }
 
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                 }
 
                 content()
 
                 if (buttons != null) {
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
 
                     FlowRow(
                         modifier = Modifier.align(Alignment.End),
@@ -170,7 +242,7 @@ fun AccountSettingsDialog(
                         .fillMaxWidth()
                         .padding(top = 72.dp, start = 16.dp, end = 16.dp)
                         .clip(RoundedCornerShape(28.dp))
-                        .glass(RoundedCornerShape(28.dp), tintAlpha = 0.55f),
+                        .glass(RoundedCornerShape(28.dp), tintAlpha = DialogGlassAlpha),
                 shape = MaterialTheme.shapes.large,
                 color = if (LocalFrostedUi.current) Color.Transparent else MaterialTheme.colorScheme.surface,
                 tonalElevation = if (LocalFrostedUi.current) 0.dp else 8.dp,
@@ -207,7 +279,7 @@ fun ActionPromptDialog(
                         text = title,
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleLarge,
                     )
                 }
             } else {
@@ -254,16 +326,16 @@ fun ListDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.padding(24.dp).glass(AlertDialogDefaults.shape, tintAlpha = 0.55f),
+            modifier = Modifier.dialogPanel().heightIn(max = ListDialogMaxHeight),
             shape = AlertDialogDefaults.shape,
-            color = if (LocalFrostedUi.current) Color.Transparent else AlertDialogDefaults.containerColor,
+            color = dialogContainerColor(),
             tonalElevation = if (LocalFrostedUi.current) 0.dp else AlertDialogDefaults.TonalElevation,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier =
                     modifier
-                        .padding(vertical = 24.dp)
+                        .padding(vertical = 12.dp)
                         .imePadding(),
             ) {
                 LazyColumn(content = content)

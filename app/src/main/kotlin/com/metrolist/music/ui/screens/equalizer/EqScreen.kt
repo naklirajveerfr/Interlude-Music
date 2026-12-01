@@ -1,5 +1,6 @@
 package com.metrolist.music.ui.screens.equalizer
 
+import com.metrolist.music.ui.component.FrostedAlertDialog
 import com.metrolist.music.ui.component.FrostedDropdownMenu
 import com.metrolist.music.ui.component.GlassTopAppBar
 import com.metrolist.music.ui.theme.glass
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -139,7 +139,7 @@ fun EqScreen(
 
     // Error dialog
     if (showError != null) {
-        AlertDialog(
+        FrostedAlertDialog(
             onDismissRequest = { showError = null },
             title = {
                 Text(stringResource(R.string.import_error_title))
@@ -157,7 +157,7 @@ fun EqScreen(
 
     // Error dialog for apply failure
     if (state.error != null) {
-        AlertDialog(
+        FrostedAlertDialog(
             onDismissRequest = { viewModel.clearError() },
             title = {
                 Text(stringResource(R.string.error_title))
@@ -387,7 +387,7 @@ private fun EQProfileItem(
 
     // Delete confirmation dialog
     if (showDeleteDialog) {
-        AlertDialog(
+        FrostedAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text(stringResource(R.string.delete_profile_desc)) },
             text = {

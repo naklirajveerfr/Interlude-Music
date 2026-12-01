@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +34,7 @@ import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.R
 import com.metrolist.music.canvas.SpotifySession
 import com.metrolist.music.constants.SpotifyConnectedKey
+import com.metrolist.music.ui.component.FrostedAlertDialog
 import com.metrolist.music.ui.component.GlassTopAppBar
 import com.metrolist.music.ui.component.IconButton
 import com.metrolist.music.ui.utils.backToMain
@@ -109,7 +109,7 @@ fun SpotifyCanvasScreen(navController: NavController) {
     }
 
     if (showCookieDialog) {
-        AlertDialog(
+        FrostedAlertDialog(
             onDismissRequest = { if (!cookieBusy) showCookieDialog = false },
             title = { Text(stringResource(R.string.spotify_canvas_cookie_title)) },
             text = {

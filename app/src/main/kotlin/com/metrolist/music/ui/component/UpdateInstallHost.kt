@@ -4,7 +4,6 @@ import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,7 +47,7 @@ fun UpdateInstallHost() {
         UpdateState.Idle -> Unit
 
         is UpdateState.NeedsPermission ->
-            AlertDialog(
+            FrostedAlertDialog(
                 onDismissRequest = UpdateInstaller::dismissPermissionPrompt,
                 title = { Text(stringResource(R.string.update_permission_title)) },
                 text = { Text(stringResource(R.string.update_permission_message)) },
@@ -65,7 +64,7 @@ fun UpdateInstallHost() {
             )
 
         is UpdateState.Downloading ->
-            AlertDialog(
+            FrostedAlertDialog(
                 onDismissRequest = {},
                 title = { Text(stringResource(R.string.update_downloading)) },
                 text = {
