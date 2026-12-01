@@ -65,6 +65,10 @@ import com.metrolist.music.R
 import com.metrolist.music.ui.screens.settings.AccountSettings
 import kotlinx.coroutines.delay
 
+/** Width and glass strength of the player's sleep timer dialogs. */
+val SleepTimerDialogMaxWidth = 320.dp
+const val SleepTimerGlassAlpha = 0.7f
+
 @Composable
 fun DefaultDialog(
     onDismiss: () -> Unit,
@@ -73,6 +77,7 @@ fun DefaultDialog(
     title: (@Composable () -> Unit)? = null,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    glassAlpha: Float = 0.55f,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -80,7 +85,7 @@ fun DefaultDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.padding(24.dp).glass(AlertDialogDefaults.shape, tintAlpha = 0.55f),
+            modifier = Modifier.padding(24.dp).glass(AlertDialogDefaults.shape, tintAlpha = glassAlpha),
             shape = AlertDialogDefaults.shape,
             color = if (LocalFrostedUi.current) Color.Transparent else AlertDialogDefaults.containerColor,
             tonalElevation = if (LocalFrostedUi.current) 0.dp else AlertDialogDefaults.TonalElevation,
@@ -194,10 +199,14 @@ fun ActionPromptDialog(
     onConfirm: () -> Unit,
     onReset: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    glassAlpha: Float = 0.55f,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     DefaultDialog(
         onDismiss = onDismiss,
+        modifier = modifier,
+        glassAlpha = glassAlpha,
         title =
             if (titleBar != null) {
                 { Row { titleBar() } }

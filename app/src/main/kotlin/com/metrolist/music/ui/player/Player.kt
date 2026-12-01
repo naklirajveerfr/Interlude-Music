@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -58,9 +59,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -219,6 +222,8 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
 import com.metrolist.music.ui.component.Icon as MIcon
+import com.metrolist.music.ui.component.SleepTimerDialogMaxWidth
+import com.metrolist.music.ui.component.SleepTimerGlassAlpha
 import com.metrolist.music.constants.SleepTimerDefaultKey
 import com.metrolist.music.constants.SleepTimerFadeOutKey
 import com.metrolist.music.constants.SleepTimerStopAfterCurrentSongKey
@@ -681,9 +686,17 @@ fun BottomSheetPlayer(
 
 
     if (showSleepTimerDialog) {
+        val frostedUi = LocalFrostedUi.current
         AlertDialog(
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { showSleepTimerDialog = false },
+            modifier =
+                Modifier
+                    .padding(24.dp)
+                    .widthIn(max = SleepTimerDialogMaxWidth)
+                    .glass(AlertDialogDefaults.shape, tintAlpha = SleepTimerGlassAlpha),
+            containerColor = if (frostedUi) Color.Transparent else AlertDialogDefaults.containerColor,
+            tonalElevation = if (frostedUi) 0.dp else AlertDialogDefaults.TonalElevation,
             icon = {
                 Icon(
                     painter = painterResource(R.drawable.bedtime),
@@ -772,6 +785,7 @@ fun BottomSheetPlayer(
                                     ).show()
                                 },
                                 modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -798,6 +812,7 @@ fun BottomSheetPlayer(
                                     ).show()
                                 },
                                 modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             ) {
                                 Text(
                                     stringResource(R.string.set_as_default),
@@ -813,6 +828,7 @@ fun BottomSheetPlayer(
                                 playerConnection.service.sleepTimer?.start(minute = -1)
                             },
                             modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         ) {
                             Text(
                                 stringResource(R.string.end_of_song),
