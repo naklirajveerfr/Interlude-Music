@@ -471,7 +471,16 @@ fun OnlineSearchScreen(
             }
         }
 
-        items(viewState.history, key = { "history_${it.query}" }) { history ->
+        // Recent searches only show while typing. The prefix check hides unrelated entries
+        // that are still in the state before the new query has loaded.
+        val recentSearches =
+            if (query.isEmpty()) {
+                emptyList()
+            } else {
+                viewState.history.filter { it.query.startsWith(query, ignoreCase = true) }.take(3)
+            }
+
+        items(recentSearches, key = { "history_${it.query}" }) { history ->
             SuggestionItem(
                 query = history.query,
                 online = false,
@@ -508,7 +517,7 @@ fun OnlineSearchScreen(
             )
         }
 
-        if (viewState.items.isNotEmpty() && viewState.history.size + viewState.suggestions.size > 0) {
+        if (viewState.items.isNotEmpty() && recentSearches.size + viewState.suggestions.size > 0) {
             item(key = "search_divider") {
                 HorizontalDivider(
                     modifier = Modifier.animateItem(),
