@@ -1070,6 +1070,7 @@ fun AppearanceSettings(
                     PlayerStyle.DEFAULT -> "Default"
                     PlayerStyle.FULLART -> "Full Art"
                     PlayerStyle.SPOTIFY -> "Immersive"
+                    PlayerStyle.CLASSIC -> "Classic"
                 }
             },
         )
@@ -1718,6 +1719,7 @@ fun AppearanceSettings(
                                     PlayerStyle.DEFAULT -> "Default"
                                     PlayerStyle.FULLART -> "Full Art"
                                     PlayerStyle.SPOTIFY -> "Immersive"
+                                    PlayerStyle.CLASSIC -> "Classic"
                                 },
                             )
                         },

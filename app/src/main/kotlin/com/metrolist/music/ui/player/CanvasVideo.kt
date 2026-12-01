@@ -232,7 +232,7 @@ fun CanvasPrefetchEffect() {
         val title = next.title?.toString().orEmpty()
         val artist = next.artist?.toString().orEmpty()
         if (title.isBlank()) return@LaunchedEffect
-        val spotifyActive = spotifyEnabled && playerStyle != PlayerStyle.DEFAULT
+        val spotifyActive = spotifyEnabled && (playerStyle == PlayerStyle.FULLART || playerStyle == PlayerStyle.SPOTIFY)
         val source = if (spotifyActive) CanvasSource.ALL else CanvasSource.fromPreference(sourcePref)
         CanvasPrefetcher.prefetch(context, title, artist, source, spotify = spotifyActive && spotifyConnected)
     }

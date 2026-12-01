@@ -248,6 +248,9 @@ fun BottomSheetPlayer(
     val useSpotifyStyle =
         playerStyle == PlayerStyle.SPOTIFY &&
             LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
+    val useClassicStyle =
+        playerStyle == PlayerStyle.CLASSIC &&
+            LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
     val playerFadeStyle by rememberEnumPreference(PlayerFadeStyleKey, PlayerFadeStyle.TRANSLUCENT)
     val lyricsFadeInDuration by rememberPreference(LyricsFadeInDurationKey, defaultValue = 350f)
     val lyricsFadeOutDuration by rememberPreference(LyricsFadeOutDurationKey, defaultValue = 200f)
@@ -2092,6 +2095,129 @@ fun BottomSheetPlayer(
             }
         }
 
+        val playerSeekBar: @Composable () -> Unit = {
+            when (sliderStyle) {
+                SliderStyle.DEFAULT -> {
+                    Slider(
+                        value = (sliderPosition ?: displayPosition).toFloat(),
+                        valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                        onValueChange = {
+                            if (!isListenTogetherGuest) {
+                                sliderPosition = it.toLong()
+                            }
+                        },
+                        onValueChangeFinished = {
+                            if (!isListenTogetherGuest) {
+                                sliderPosition?.let {
+                                    if (isCasting) {
+                                        castHandler?.seekTo(it)
+                                        lastManualSeekTime = System.currentTimeMillis()
+                                    } else {
+                                        playerConnection.player.seekTo(it)
+                                    }
+                                    position = it
+                                }
+                                sliderPosition = null
+                            }
+                        },
+                        enabled = !isListenTogetherGuest,
+                        colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
+                        modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
+                    )
+                }
+
+                SliderStyle.WAVY -> {
+                    if (squigglySlider) {
+                        SquigglySlider(
+                            value = (sliderPosition ?: displayPosition).toFloat(),
+                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                            onValueChange = {
+                                sliderPosition = it.toLong()
+                            },
+                            onValueChangeFinished = {
+                                sliderPosition?.let {
+                                    if (isCasting) {
+                                        castHandler?.seekTo(it)
+                                        lastManualSeekTime = System.currentTimeMillis()
+                                    } else {
+                                        playerConnection.player.seekTo(it)
+                                    }
+                                    position = it
+                                }
+                                sliderPosition = null
+                            },
+                            modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
+                            colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
+                            isPlaying = effectiveIsPlaying,
+                        )
+                    } else {
+                        WavySlider(
+                            value = (sliderPosition ?: displayPosition).toFloat(),
+                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                            onValueChange = {
+                                sliderPosition = it.toLong()
+                            },
+                            onValueChangeFinished = {
+                                sliderPosition?.let {
+                                    if (isCasting) {
+                                        castHandler?.seekTo(it)
+                                        lastManualSeekTime = System.currentTimeMillis()
+                                    } else {
+                                        playerConnection.player.seekTo(it)
+                                    }
+                                    position = it
+                                }
+                                sliderPosition = null
+                            },
+                            colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
+                            modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
+                            isPlaying = effectiveIsPlaying,
+                        )
+                    }
+                }
+
+                SliderStyle.SLIM -> {
+                    val sliderValue = (sliderPosition ?: displayPosition).toFloat()
+                    val sliderRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat())
+                    val sliderState = remember(sliderRange) {
+                        SliderState(value = sliderValue, trackRange = sliderRange)
+                    }
+                    sliderState.value = sliderValue
+                    Slider(
+                        state = sliderState,
+                        onValueChange = {
+                            if (!isListenTogetherGuest) {
+                                sliderPosition = it.toLong()
+                            }
+                        },
+                        onValueChangeFinished = {
+                            if (!isListenTogetherGuest) {
+                                sliderPosition?.let {
+                                    if (isCasting) {
+                                        castHandler?.seekTo(it)
+                                        lastManualSeekTime = System.currentTimeMillis()
+                                    } else {
+                                        playerConnection.player.seekTo(it)
+                                    }
+                                    position = it
+                                }
+                                sliderPosition = null
+                            }
+                        },
+                        enabled = !isListenTogetherGuest,
+                        thumb = { Spacer(modifier = Modifier.size(0.dp)) },
+                        track = { sliderState ->
+                            PlayerSliderTrack(
+                                sliderState = sliderState,
+                                colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
+                            )
+                        },
+                        modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
+                    )
+                }
+            }
+        }
+
         when (LocalConfiguration.current.orientation) {
             Configuration.ORIENTATION_LANDSCAPE -> {
                 // Calculate vertical padding like OuterTune
@@ -2421,128 +2547,7 @@ fun BottomSheetPlayer(
                         fadeStyle = playerFadeStyle,
                         sideButtonColor = sideButtonContainerColor,
                         sideIconColor = sideButtonContentColor,
-                        seekBar = {
-when (sliderStyle) {
-                SliderStyle.DEFAULT -> {
-                    Slider(
-                        value = (sliderPosition ?: displayPosition).toFloat(),
-                        valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                        onValueChange = {
-                            if (!isListenTogetherGuest) {
-                                sliderPosition = it.toLong()
-                            }
-                        },
-                        onValueChangeFinished = {
-                            if (!isListenTogetherGuest) {
-                                sliderPosition?.let {
-                                    if (isCasting) {
-                                        castHandler?.seekTo(it)
-                                        lastManualSeekTime = System.currentTimeMillis()
-                                    } else {
-                                        playerConnection.player.seekTo(it)
-                                    }
-                                    position = it
-                                }
-                                sliderPosition = null
-                            }
-                        },
-                        enabled = !isListenTogetherGuest,
-                        colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
-                        modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
-                    )
-                }
-
-                SliderStyle.WAVY -> {
-                    if (squigglySlider) {
-                        SquigglySlider(
-                            value = (sliderPosition ?: displayPosition).toFloat(),
-                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                            onValueChange = {
-                                sliderPosition = it.toLong()
-                            },
-                            onValueChangeFinished = {
-                                sliderPosition?.let {
-                                    if (isCasting) {
-                                        castHandler?.seekTo(it)
-                                        lastManualSeekTime = System.currentTimeMillis()
-                                    } else {
-                                        playerConnection.player.seekTo(it)
-                                    }
-                                    position = it
-                                }
-                                sliderPosition = null
-                            },
-                            modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
-                            colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
-                            isPlaying = effectiveIsPlaying,
-                        )
-                    } else {
-                        WavySlider(
-                            value = (sliderPosition ?: displayPosition).toFloat(),
-                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                            onValueChange = {
-                                sliderPosition = it.toLong()
-                            },
-                            onValueChangeFinished = {
-                                sliderPosition?.let {
-                                    if (isCasting) {
-                                        castHandler?.seekTo(it)
-                                        lastManualSeekTime = System.currentTimeMillis()
-                                    } else {
-                                        playerConnection.player.seekTo(it)
-                                    }
-                                    position = it
-                                }
-                                sliderPosition = null
-                            },
-                            colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
-                            modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
-                            isPlaying = effectiveIsPlaying,
-                        )
-                    }
-                }
-
-                SliderStyle.SLIM -> {
-                    val sliderValue = (sliderPosition ?: displayPosition).toFloat()
-                    val sliderRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat())
-                    val sliderState = remember(sliderRange) {
-                        SliderState(value = sliderValue, trackRange = sliderRange)
-                    }
-                    sliderState.value = sliderValue
-                    Slider(
-                        state = sliderState,
-                        onValueChange = {
-                            if (!isListenTogetherGuest) {
-                                sliderPosition = it.toLong()
-                            }
-                        },
-                        onValueChangeFinished = {
-                            if (!isListenTogetherGuest) {
-                                sliderPosition?.let {
-                                    if (isCasting) {
-                                        castHandler?.seekTo(it)
-                                        lastManualSeekTime = System.currentTimeMillis()
-                                    } else {
-                                        playerConnection.player.seekTo(it)
-                                    }
-                                    position = it
-                                }
-                                sliderPosition = null
-                            }
-                        },
-                        enabled = !isListenTogetherGuest,
-                        thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                        track = { sliderState ->
-                            PlayerSliderTrack(
-                                sliderState = sliderState,
-                                colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
-                            )
-                        },
-                        modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
-                    )
-                }
-            }
-                        },
+                        seekBar = playerSeekBar,
                     )
                 } else {
                 Column(
@@ -2583,8 +2588,101 @@ when (sliderStyle) {
                         }
                     }
 
-                    mediaMetadata?.let {
-                        controlsContent(it)
+                    mediaMetadata?.let { metadata ->
+                        if (useClassicStyle) {
+                            val classicLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
+                            LaunchedEffect(showInlineLyrics) { if (!showInlineLyrics) isFullScreen = false }
+                            val isEpisode = currentSong?.song?.isEpisode == true
+                            val translucentSides = playerButtonsStyle == PlayerButtonsStyle.DEFAULT
+                            ClassicPlayerControls(
+                                mediaMetadata = metadata,
+                                position = sliderPosition ?: displayPosition,
+                                duration = duration,
+                                playIcon =
+                                    when {
+                                        isListenTogetherGuest -> if (isMuted) R.drawable.volume_off else R.drawable.volume_up
+                                        playbackState == STATE_ENDED -> R.drawable.replay
+                                        effectiveIsPlaying -> R.drawable.nm_pause
+                                        else -> R.drawable.nm_play_arrow
+                                    },
+                                isFavorite = if (isEpisode) currentSong?.song?.inLibrary != null else currentSong?.song?.liked == true,
+                                shuffleOn = shuffleModeEnabled,
+                                repeatMode = repeatMode,
+                                canSkipPrevious = canSkipPrevious,
+                                canSkipNext = canSkipNext,
+                                controlsEnabled = !isListenTogetherGuest,
+                                showLyrics = showInlineLyrics,
+                                isFullScreen = isFullScreen,
+                                buttonShape = playerButtonShape,
+                                textColor = TextBackgroundColor,
+                                playButtonColor = textButtonColor,
+                                playIconColor = iconButtonColor,
+                                sideButtonColor =
+                                    if (translucentSides) TextBackgroundColor.copy(alpha = 0.1f) else sideButtonContainerColor,
+                                sideIconColor = if (translucentSides) TextBackgroundColor else sideButtonContentColor,
+                                onTitleClick = {
+                                    val albumId = metadata.album?.id ?: currentSong?.album?.id ?: currentSong?.song?.albumId
+                                    if (albumId != null) {
+                                        navController.navigate("album/$albumId")
+                                        state.collapseSoft()
+                                    }
+                                },
+                                onTitleLongClick = {
+                                    clipboardManager.setPrimaryClip(ClipData.newPlainText(copiedTitleStr, metadata.title))
+                                    Toast.makeText(context, copiedTitleStr, Toast.LENGTH_SHORT).show()
+                                },
+                                onArtistClick = { artistId ->
+                                    navController.navigate("artist/$artistId")
+                                    state.collapseSoft()
+                                },
+                                onShare = {
+                                    val intent =
+                                        Intent().apply {
+                                            action = Intent.ACTION_SEND
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${metadata.id}")
+                                        }
+                                    context.startActivity(Intent.createChooser(intent, null))
+                                },
+                                onFavorite = playerConnection::toggleLike,
+                                onFullScreen = { isFullScreen = !isFullScreen },
+                                onLyricsMenu = {
+                                    menuState.show {
+                                        com.metrolist.music.ui.menu.LyricsMenu(
+                                            lyricsProvider = { classicLyrics },
+                                            songProvider = { currentSong?.song },
+                                            mediaMetadataProvider = { metadata },
+                                            onDismiss = menuState::dismiss,
+                                            onShowOffsetDialog = {
+                                                bottomSheetPageState.show {
+                                                    ShowOffsetDialog()
+                                                }
+                                            },
+                                        )
+                                    }
+                                },
+                                onPlayPause = {
+                                    if (isListenTogetherGuest) {
+                                        playerConnection.toggleMute()
+                                    } else if (isCasting) {
+                                        if (castIsPlaying) castHandler?.pause() else castHandler?.play()
+                                    } else if (playbackState == STATE_ENDED) {
+                                        playerConnection.player.seekTo(0, 0)
+                                        playerConnection.player.playWhenReady = true
+                                    } else {
+                                        playerConnection.togglePlayPause()
+                                    }
+                                },
+                                onPrevious = playerConnection::seekToPrevious,
+                                onNext = playerConnection::seekToNext,
+                                onShuffle = { playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled },
+                                onRepeat = { playerConnection.player.toggleRepeatMode() },
+                                seekBar = playerSeekBar,
+                                playModifier = Modifier.focusRequester(focusRequester),
+                            )
+                        } else {
+                            controlsContent(metadata)
+                        }
                     }
 
                     Spacer(Modifier.height(30.dp))
@@ -2615,6 +2713,7 @@ when (sliderStyle) {
                 blurArtworkUrl = mediaMetadata?.thumbnailUrl,
                 liveBackdrop = useFullArtTest || useSpotifyStyle,
                 hideCollapsedBar = useFullArtTest || useSpotifyStyle,
+                classicBar = useClassicStyle,
                 onToggleLyrics = {
                     showInlineLyrics = !showInlineLyrics
                 },
