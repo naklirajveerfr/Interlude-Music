@@ -173,7 +173,6 @@ fun Queue(
     blurArtworkUrl: String? = null,
     liveBackdrop: Boolean = false,
     hideCollapsedBar: Boolean = false,
-    classicBar: Boolean = false,
     onToggleLyrics: () -> Unit = {},
 ) {
     val navController = LocalNavController.current
@@ -300,80 +299,7 @@ fun Queue(
         },
         collapsedContent = {
             if (!hideCollapsedBar) {
-            if (classicBar) {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 30.dp, vertical = 8.dp)
-                            .windowInsetsPadding(
-                                WindowInsets.systemBars.only(
-                                    WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
-                                ),
-                            ),
-                ) {
-                    val tint = TextBackgroundColor.copy(alpha = 0.7f)
-
-                    TextButton(onClick = { state.expandSoft() }) {
-                        Icon(painterResource(R.drawable.queue_music), null, Modifier.size(22.dp), tint = tint)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.queue), color = tint, maxLines = 1)
-                    }
-
-                    TextButton(
-                        enabled = !isListenTogetherGuest,
-                        onClick = {
-                            if (sleepTimerEnabled) {
-                                playerConnection.service.sleepTimer?.clear()
-                            } else {
-                                showSleepTimerDialog = true
-                            }
-                        },
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.bedtime),
-                            contentDescription = stringResource(R.string.sleep_timer),
-                            modifier = Modifier.size(22.dp),
-                            tint = if (sleepTimerEnabled) TextBackgroundColor else tint,
-                        )
-                        if (sleepTimerEnabled) {
-                            Spacer(Modifier.width(6.dp))
-                            Text(makeTimeString(sleepTimerTimeLeft), color = TextBackgroundColor, maxLines = 1)
-                        }
-                    }
-
-                    TextButton(onClick = { onToggleLyrics() }) {
-                        val lyricsTint = if (showInlineLyrics) TextBackgroundColor else tint
-                        Icon(painterResource(R.drawable.lyrics), null, Modifier.size(22.dp), tint = lyricsTint)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.lyrics), color = lyricsTint, maxLines = 1)
-                    }
-
-                    IconButton(
-                        onClick = {
-                            menuState.show {
-                                PlayerMenu(
-                                    mediaMetadata = mediaMetadata,
-                                    playerBottomSheetState = playerBottomSheetState,
-                                    onShowDetailsDialog = {
-                                        mediaMetadata?.id?.let {
-                                            bottomSheetPageState.show {
-                                                ShowMediaInfo(it)
-                                            }
-                                        }
-                                    },
-                                    onDismiss = menuState::dismiss,
-                                    onShowSleepTimer = { showSleepTimerDialog = true },
-                                )
-                            }
-                        },
-                    ) {
-                        Icon(painterResource(R.drawable.more_vert), null, Modifier.size(22.dp), tint = tint)
-                    }
-                }
-            } else if (useNewPlayerDesign) {
+            if (useNewPlayerDesign) {
                 // New design
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),

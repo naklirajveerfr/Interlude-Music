@@ -251,6 +251,8 @@ fun AppearanceSettings(
         )
     val isFullArtStyle = playerStyle == PlayerStyle.FULLART
     val isImmersiveStyle = playerStyle == PlayerStyle.SPOTIFY
+    // Minimal has its own buttons and seek bar, so their options are left out while it is selected.
+    val isMinimalStyle = playerStyle == PlayerStyle.MINIMAL
     val (canvasEnabled, onCanvasEnabledChange) = rememberPreference(CanvasEnabledKey, defaultValue = true)
     val (canvasSource, onCanvasSourceChange) = rememberEnumPreference(CanvasSourceKey, defaultValue = CanvasSource.ALL)
     var showCanvasSourceDialog by rememberSaveable { mutableStateOf(false) }
@@ -1070,7 +1072,7 @@ fun AppearanceSettings(
                     PlayerStyle.DEFAULT -> "Default"
                     PlayerStyle.FULLART -> "Full Art"
                     PlayerStyle.SPOTIFY -> "Immersive"
-                    PlayerStyle.CLASSIC -> "Classic"
+                    PlayerStyle.MINIMAL -> "Minimal"
                 }
             },
         )
@@ -1694,21 +1696,25 @@ fun AppearanceSettings(
                         onClick = { showPlayerButtonsStyleDialog = true },
                         enabled = !isImmersiveStyle,
                     ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.palette),
-                        title = { Text("Player button shape") },
-                        description = {
-                            Text(
-                                when (playerButtonShape) {
-                                    PlayerButtonShape.ROUND -> "Round"
-                                    PlayerButtonShape.PILL -> "Pill"
-                                    PlayerButtonShape.APPLE -> "Soft"
-                                },
-                            )
-                        },
-                        onClick = { showPlayerButtonShapeDialog = true },
-                        enabled = !isImmersiveStyle,
-                    ),
+                    if (!isMinimalStyle) {
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.palette),
+                            title = { Text("Player button shape") },
+                            description = {
+                                Text(
+                                    when (playerButtonShape) {
+                                        PlayerButtonShape.ROUND -> "Round"
+                                        PlayerButtonShape.PILL -> "Pill"
+                                        PlayerButtonShape.APPLE -> "Soft"
+                                    },
+                                )
+                            },
+                            onClick = { showPlayerButtonShapeDialog = true },
+                            enabled = !isImmersiveStyle,
+                        )
+                    } else {
+                        null
+                    },
 
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.palette),
@@ -1719,41 +1725,45 @@ fun AppearanceSettings(
                                     PlayerStyle.DEFAULT -> "Default"
                                     PlayerStyle.FULLART -> "Full Art"
                                     PlayerStyle.SPOTIFY -> "Immersive"
-                                    PlayerStyle.CLASSIC -> "Classic"
+                                    PlayerStyle.MINIMAL -> "Minimal"
                                 },
                             )
                         },
                         onClick = { showPlayerStyleDialog = true },
                     ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.sliders),
-                        title = { Text(stringResource(R.string.player_slider_style)) },
-                        description = {
-                            Text(
-                                when (sliderStyle) {
-                                    SliderStyle.DEFAULT -> {
-                                        stringResource(R.string.default_)
-                                    }
-
-                                    SliderStyle.WAVY -> {
-                                        if (squigglySlider) {
-                                            stringResource(R.string.squiggly)
-                                        } else {
-                                            stringResource(
-                                                R.string.wavy,
-                                            )
+                    if (!isMinimalStyle) {
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.sliders),
+                            title = { Text(stringResource(R.string.player_slider_style)) },
+                            description = {
+                                Text(
+                                    when (sliderStyle) {
+                                        SliderStyle.DEFAULT -> {
+                                            stringResource(R.string.default_)
                                         }
-                                    }
 
-                                    SliderStyle.SLIM -> {
-                                        stringResource(R.string.slim)
-                                    }
-                                },
-                            )
-                        },
-                        onClick = { showSliderOptionDialog = true },
-                        enabled = !isImmersiveStyle,
-                    ),
+                                        SliderStyle.WAVY -> {
+                                            if (squigglySlider) {
+                                                stringResource(R.string.squiggly)
+                                            } else {
+                                                stringResource(
+                                                    R.string.wavy,
+                                                )
+                                            }
+                                        }
+
+                                        SliderStyle.SLIM -> {
+                                            stringResource(R.string.slim)
+                                        }
+                                    },
+                                )
+                            },
+                            onClick = { showSliderOptionDialog = true },
+                            enabled = !isImmersiveStyle,
+                        )
+                    } else {
+                        null
+                    },
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.swipe),
                         title = { Text(stringResource(R.string.enable_swipe_thumbnail)) },
