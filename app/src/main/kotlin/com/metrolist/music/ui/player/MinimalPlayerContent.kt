@@ -348,7 +348,7 @@ fun MinimalPlayerContent(
                         R.drawable.minimal_pause -> MinimalIcon(playIcon, 43f, 48f, unit, iconColor, R.string.pause)
                         // A triangle centred by its bounds looks left of centre, so it sits a little to the right.
                         R.drawable.minimal_play ->
-                            MinimalIcon(playIcon, 40f, 48f, unit, iconColor, R.string.play, Modifier.offset(x = unit * 6f))
+                            MinimalIcon(playIcon, 40f, 48f, unit, iconColor, R.string.play, Modifier.offset(x = unit * 4f))
                         else -> MinimalIcon(playIcon, 64f, 64f, unit, iconColor)
                     }
                 }
