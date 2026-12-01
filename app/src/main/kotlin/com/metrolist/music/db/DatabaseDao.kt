@@ -553,6 +553,25 @@ interface DatabaseDao {
     )
     fun recentlyPlayedSongs(limit: Int = 10): Flow<List<Song>>
 
+    // An event is only saved once a song passes the history duration, so every event is a real play.
+    @Transaction
+    @Query(
+        """
+        SELECT song.*
+        FROM song
+        JOIN event ON event.songId = song.id
+        WHERE song.isEpisode = 0
+        GROUP BY song.id
+        HAVING MAX(event.timestamp) < :playedBefore
+        ORDER BY COUNT(event.id) DESC, MAX(event.timestamp) DESC
+        LIMIT :limit
+        """,
+    )
+    fun suggestedSongs(
+        playedBefore: LocalDateTime,
+        limit: Int = 10,
+    ): Flow<List<Song>>
+
     @Transaction
     @Query(
         """

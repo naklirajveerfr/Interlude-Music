@@ -5,6 +5,7 @@
 
 package com.metrolist.music.ui.screens.search
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +29,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -92,6 +95,11 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import java.time.LocalDateTime
+
+private const val SUGGESTION_GAP_HOURS = 12L
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -118,6 +126,11 @@ fun OnlineSearchScreen(
     val recentSongs by remember { database.recentlyPlayedSongs() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val recentRowState = rememberLazyListState()
+    // The cutoff is worked out again each time collection restarts, e.g. when the app is reopened.
+    val suggestedSongs by remember {
+        flow { emitAll(database.suggestedSongs(LocalDateTime.now().minusHours(SUGGESTION_GAP_HOURS))) }
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val suggestedRowState = rememberLazyListState()
 
     LaunchedEffect(recentSongs.firstOrNull()?.id) {
         if (recentSongs.isNotEmpty()) recentRowState.animateScrollToItem(0)
@@ -393,44 +406,33 @@ fun OnlineSearchScreen(
             }
         }
 
-        if (query.isEmpty() && recentSongs.isNotEmpty()) {
-            item(key = "recently_played_header") {
-                Text(
-                    text = stringResource(R.string.recently_played),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
-                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-                )
+        if (query.isEmpty()) {
+            val playSong: (Song) -> Unit = { song ->
+                if (song.id == mediaMetadata?.id) {
+                    playerConnection.togglePlayPause()
+                } else {
+                    playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
+                }
+                onDismiss()
             }
 
-            item(key = "recently_played_row") {
-                LazyRow(
-                    state = recentRowState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface),
-                ) {
-                    items(recentSongs, key = { it.id }) { song ->
-                        RecentlyPlayedCard(
-                            song = song,
-                            onClick = {
-                                if (song.id == mediaMetadata?.id) {
-                                    playerConnection.togglePlayPause()
-                                } else {
-                                    playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
-                                }
-                                onDismiss()
-                            },
-                        )
-                    }
-                }
-            }
+            songCardSection(
+                key = "recently_played",
+                title = R.string.recently_played,
+                songs = recentSongs,
+                rowState = recentRowState,
+                pureBlack = pureBlack,
+                onSongClick = playSong,
+            )
+
+            songCardSection(
+                key = "suggested_songs",
+                title = R.string.suggestions,
+                songs = suggestedSongs,
+                rowState = suggestedRowState,
+                pureBlack = pureBlack,
+                onSongClick = playSong,
+            )
         }
 
         items(viewState.history, key = { "history_${it.query}" }) { history ->
@@ -755,8 +757,50 @@ fun SuggestionItem(
     }
 }
 
+private fun LazyListScope.songCardSection(
+    key: String,
+    @StringRes title: Int,
+    songs: List<Song>,
+    rowState: LazyListState,
+    pureBlack: Boolean,
+    onSongClick: (Song) -> Unit,
+) {
+    if (songs.isEmpty()) return
+
+    item(key = "${key}_header") {
+        Text(
+            text = stringResource(title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+        )
+    }
+
+    item(key = "${key}_row") {
+        LazyRow(
+            state = rowState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface),
+        ) {
+            items(songs, key = { it.id }) { song ->
+                SongCard(
+                    song = song,
+                    onClick = { onSongClick(song) },
+                )
+            }
+        }
+    }
+}
+
 @Composable
-private fun RecentlyPlayedCard(
+private fun SongCard(
     song: Song,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

@@ -828,6 +828,7 @@
 
     <string name="recently_converted">Recently converted</string>
     <string name="recently_played">Recently Played</string>
+    <string name="suggestions">Suggestions</string>
     <string name="column_label">Column %d</string>
 
     <string name="discord_connect_description">Sign in with Discord to share what you\'re listening to</string>
