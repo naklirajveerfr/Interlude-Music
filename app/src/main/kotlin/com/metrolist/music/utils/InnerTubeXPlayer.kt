@@ -228,9 +228,6 @@ object InnerTubeXPlayer {
         val requireBoundedRange: Boolean,
         val rangeChunkSizeBytes: Long,
         val useRangeChunks: Boolean,
-        /** Set only when the caller asked for video through [ContentHints.wantVideo]. */
-        val videoUrl: String? = null,
-        val videoContentLength: Long? = null,
     )
 
     private data class ExtractionBundle(
@@ -375,8 +372,6 @@ object InnerTubeXPlayer {
             requireBoundedRange = this.requireBoundedRange,
             rangeChunkSizeBytes = this.rangeChunkSizeBytes,
             useRangeChunks = this.useRangeChunks,
-            videoUrl = this.videoUrl,
-            videoContentLength = this.videoContentLengthBytes,
         )
     }
 }

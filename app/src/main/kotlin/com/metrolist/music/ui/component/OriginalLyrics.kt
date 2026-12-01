@@ -173,8 +173,6 @@ import com.metrolist.music.ui.utils.fadingEdge
 import com.metrolist.music.utils.ComposeToImage
 import com.metrolist.music.utils.rememberEnumPreference
 import com.metrolist.music.utils.rememberPreference
-import com.metrolist.music.video.songPosition
-import com.metrolist.music.video.timelinePosition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -616,7 +614,7 @@ fun OriginalLyrics(
             delay(8) // Faster update for word-by-word animation
             val sliderPosition = sliderPositionProvider()
             isSeeking = sliderPosition != null
-            val position = playerConnection.player.songPosition(sliderPosition ?: playerConnection.player.currentPosition)
+            val position = sliderPosition ?: playerConnection.player.currentPosition
             currentPlaybackPosition = position
             val lyricsOffset = currentSong?.song?.lyricsOffset ?: 0
             currentLineIndex = findCurrentLineIndex(lines, position + lyricsOffset)
@@ -967,7 +965,7 @@ fun OriginalLyrics(
                                         } else if (isSynced && changeLyrics && !isGuest) {
                                             // Professional seek action with smooth animation
                                             val lyricsOffset = currentSong?.song?.lyricsOffset ?: 0
-                                            playerConnection.seekTo(playerConnection.player.timelinePosition((item.time - lyricsOffset).coerceAtLeast(0)))
+                                            playerConnection.seekTo((item.time - lyricsOffset).coerceAtLeast(0))
                                             // Smooth slow scroll when clicking on lyrics (3 seconds)
                                             scope.launch {
                                                 val listTargetIndex = resolveListScrollIndex(index) ?: return@launch

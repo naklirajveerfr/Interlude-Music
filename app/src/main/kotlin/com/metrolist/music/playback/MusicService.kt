@@ -226,13 +226,6 @@ import com.metrolist.music.utils.SyncUtils
 import com.metrolist.music.utils.getArtistSeparator
 import com.metrolist.music.utils.joinToArtistString
 import com.metrolist.music.utils.InnerTubeXPlayer
-import com.metrolist.music.video.MusicVideoRepository
-import com.metrolist.music.video.VideoAudio
-import com.metrolist.music.video.VideoSegment
-import com.metrolist.music.video.songPosition
-import com.metrolist.music.video.songPositionMs
-import com.metrolist.music.video.videoAudioId
-import com.metrolist.music.video.videoPositionMs
 import com.metrolist.music.utils.dataStore
 import com.metrolist.music.utils.get
 import com.metrolist.music.utils.reportException
@@ -2644,12 +2637,6 @@ class MusicService :
     private var liveCountedThisItem = false
     private val liveRecordedPlays = mutableMapOf<String, Pair<LocalDateTime, Long>>()
 
-    // Swapping between a song's audio and its video's is not a change of song, so history and the like
-    // must not treat it as one.
-    private var swappingAudio = false
-    private val swappedOutAudio = mutableSetOf<Pair<String, String?>>()
-    private val carriedPlayTimeMs = mutableMapOf<String, Long>()
-
     private fun resetLivePlayCount() {
         livePlayCountJob?.cancel()
         livePlayCountJob = null
@@ -2742,7 +2729,6 @@ class MusicService :
             }
         }
         lastTransitionedMediaId = mediaItem?.mediaId
-        if (swappingAudio) return
         resetLivePlayCount()
         if (player.isPlaying) startLivePlayCount()
         initialBufferRecoveryJob?.cancel()
@@ -3280,22 +3266,6 @@ class MusicService :
         }
 
         val mediaId = player.currentMediaItem?.mediaId
-        // Video audio that will not play goes straight back to the song's own, which has all the recovery below.
-        val videoAudio = player.currentMediaItem?.videoAudioId
-        if (mediaId != null && videoAudio != null) {
-            Timber.tag("MusicVideo").w("$videoAudio: audio failed (${error.errorCodeName}), back to the song")
-            VideoAudio.markFailed(mediaId)
-            songUrlCache.invalidate(VideoAudio.key(videoAudio))
-            // Posted, because swapping from inside this callback would delay the events it causes.
-            scope.launch {
-                val item = player.currentMediaItem
-                if (item?.mediaId == mediaId && item.videoAudioId == videoAudio) {
-                    val resumeAt = player.songPosition()
-                    replaceCurrentItem(item.buildUpon().setCustomCacheKey(mediaId).build(), resumeAt)
-                }
-            }
-            return
-        }
         val failedStreamClient = mediaId?.let(songUrlCache::clientName)
         Timber
             .tag(TAG)
@@ -3826,118 +3796,6 @@ class MusicService :
             }
         }
 
-    private suspend fun videoAudioStream(videoId: String): CachedStreamUrl? {
-        val key = VideoAudio.key(videoId)
-        songUrlCache[key]?.let { return it }
-        val generation = songUrlCache.generation(key)
-        val data = MusicVideoRepository.audioStream(this, videoId, audioQuality) ?: return null
-        songUrlCache.put(
-            mediaId = key,
-            url = data.streamUrl,
-            requestHeaders = data.streamHeaders,
-            clientName = data.streamClient,
-            expiresInSeconds = data.streamExpiresInSeconds,
-            requireBoundedRange = data.requireBoundedRange,
-            rangeChunkSizeBytes = data.rangeChunkSizeBytes,
-            useRangeChunks = data.useRangeChunks,
-            expectedGeneration = generation,
-        )
-        return CachedStreamUrl(
-            url = data.streamUrl,
-            requestHeaders = data.streamHeaders,
-            clientName = data.streamClient,
-            requireBoundedRange = data.requireBoundedRange,
-            rangeChunkSizeBytes = data.rangeChunkSizeBytes,
-            useRangeChunks = data.useRangeChunks,
-        )
-    }
-
-    /**
-     * Makes the current song play its music video's audio, or its own again when [videoId] is null, carrying
-     * on from the same moment of the music. Returns false when it cannot be done right now.
-     */
-    suspend fun setMusicVideoAudio(
-        songId: String,
-        videoId: String?,
-        segments: List<VideoSegment> = emptyList(),
-    ): Boolean {
-        fun target(): MediaItem? =
-            player.currentMediaItem?.takeIf {
-                it.mediaId == songId && !isCrossfading && castConnectionHandler?.isCasting?.value != true
-            }
-
-        val before = target() ?: return false
-        if (before.videoAudioId == videoId) return true
-        if (videoId != null) {
-            // Clearing first avoids mixing in bytes saved from a stream of another quality.
-            val key = VideoAudio.key(videoId)
-            songUrlCache.invalidate(key)
-            withContext(Dispatchers.IO) { runCatching { playerCache.removeResource(key) } }
-            // Resolved ahead of the swap, so the music only stops for the time it takes to buffer.
-            withContext(Dispatchers.IO) { videoAudioStream(videoId) } ?: return false
-        }
-        val item = target() ?: return false
-
-        val position = player.currentPosition
-        val resumeAt =
-            if (videoId != null) {
-                VideoAudio.remember(songId, segments)
-                // Switching right at the start plays the video's intro too.
-                if (position < VIDEO_INTRO_WINDOW_MS) 0L else videoPositionMs(segments, position).coerceAtLeast(0L)
-            } else {
-                songPositionMs(VideoAudio.timeline(songId), position)
-            }
-        replaceCurrentItem(
-            item.buildUpon().setCustomCacheKey(if (videoId != null) VideoAudio.key(videoId) else songId).build(),
-            resumeAt,
-        )
-        return true
-    }
-
-    // Adding, seeking and then removing keeps the player on this song throughout; replacing the item in
-    // place would move on to the next one first.
-    private fun replaceCurrentItem(item: MediaItem, positionMs: Long) {
-        val old = player.currentMediaItem ?: return
-        val index = player.currentMediaItemIndex
-        val shuffleOrder =
-            if (player.shuffleModeEnabled) {
-                val timeline = player.currentTimeline
-                generateSequence(timeline.getFirstWindowIndex(true).takeIf { it != C.INDEX_UNSET }) { window ->
-                    timeline.getNextWindowIndex(window, Player.REPEAT_MODE_OFF, true).takeIf { it != C.INDEX_UNSET }
-                }.toList().toIntArray()
-            } else {
-                null
-            }
-        swappedOutAudio.add(old.mediaId to old.localConfiguration?.customCacheKey)
-        swappingAudio = true
-        sleepTimer?.songUnchanged = true
-        try {
-            player.addMediaItem(index + 1, item)
-            player.seekTo(index + 1, positionMs)
-            player.prepare()
-        } finally {
-            swappingAudio = false
-            sleepTimer?.songUnchanged = false
-        }
-
-        // The old item has to go in a later turn of the main thread. Removing it in the same turn as the
-        // seek moves the current item's index while Media3 has yet to report the seek, and its playback
-        // statistics then crash.
-        val target = player
-        Handler(target.applicationLooper).post {
-            if (target !== player || index >= target.mediaItemCount || target.getMediaItemAt(index) != old) return@post
-            target.removeMediaItem(index)
-            if (shuffleOrder != null && shuffleOrder.size == target.mediaItemCount) {
-                target.setShuffleOrder(DefaultShuffleOrder(shuffleOrder, System.currentTimeMillis()))
-            }
-            previousMediaItemIndex = target.currentMediaItemIndex
-            mixReadyKey = null
-            cancelAutomixRamp(restoreSpeed = true)
-            updateMixStatus()
-            if (cachedPersistentQueue) saveQueueToDisk()
-        }
-    }
-
     private fun createCacheDataSource(): CacheDataSource.Factory =
         CacheDataSource
             .Factory()
@@ -4236,16 +4094,6 @@ class MusicService :
     ): DataSource.Factory {
         return ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
             val mediaId = dataSpec.key ?: error("No media id")
-            VideoAudio.videoIdFromKey(mediaId)?.let { videoId ->
-                val stream =
-                    runBlocking(Dispatchers.IO) { videoAudioStream(videoId) }
-                        ?: throw PlaybackException(
-                            getString(R.string.error_unknown),
-                            null,
-                            PlaybackException.ERROR_CODE_REMOTE_ERROR,
-                        )
-                return@Factory dataSpec.withResolvedStream(stream)
-            }
             val storedFormat = runBlocking(Dispatchers.IO) { database.format(mediaId).first() }
             applyAudioNormalizationBeforePlayback(
                 processor = normalizationProcessor,
@@ -4513,32 +4361,26 @@ class MusicService :
     ) {
         val mediaItem = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem
         val historyDurationMs = dataStore[HistoryDuration]?.times(1000f) ?: 30000f
-        if (swappedOutAudio.remove(mediaItem.mediaId to mediaItem.localConfiguration?.customCacheKey)) {
-            carriedPlayTimeMs[mediaItem.mediaId] =
-                (carriedPlayTimeMs[mediaItem.mediaId] ?: 0L) + playbackStats.totalPlayTimeMs
-            return
-        }
-        val totalPlayTimeMs = playbackStats.totalPlayTimeMs + (carriedPlayTimeMs.remove(mediaItem.mediaId) ?: 0L)
         val liveRecorded = liveRecordedPlays.remove(mediaItem.mediaId)
 
-        if (totalPlayTimeMs >= historyDurationMs &&
+        if (playbackStats.totalPlayTimeMs >= historyDurationMs &&
             !dataStore.get(PauseListenHistoryKey, false)
         ) {
             database.query {
                 if (liveRecorded != null) {
-                    val extraMs = totalPlayTimeMs - liveRecorded.second
+                    val extraMs = playbackStats.totalPlayTimeMs - liveRecorded.second
                     if (extraMs > 0) {
                         incrementTotalPlayTime(mediaItem.mediaId, extraMs)
-                        updateEventPlayTime(mediaItem.mediaId, liveRecorded.first, totalPlayTimeMs)
+                        updateEventPlayTime(mediaItem.mediaId, liveRecorded.first, playbackStats.totalPlayTimeMs)
                     }
                 } else {
-                    incrementTotalPlayTime(mediaItem.mediaId, totalPlayTimeMs)
+                    incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)
                     try {
                         insert(
                             Event(
                                 songId = mediaItem.mediaId,
                                 timestamp = LocalDateTime.now(),
-                                playTime = totalPlayTimeMs,
+                                playTime = playbackStats.totalPlayTimeMs,
                             ),
                         )
                     } catch (_: SQLException) {
@@ -4547,7 +4389,7 @@ class MusicService :
             }
         }
 
-        if (totalPlayTimeMs >= historyDurationMs) {
+        if (playbackStats.totalPlayTimeMs >= historyDurationMs) {
             scope.launch(Dispatchers.IO) {
                 val playbackUrl =
                     playbackUrlCache[cacheKey(mediaItem.mediaId)]
@@ -4576,7 +4418,7 @@ class MusicService :
                     title = queueTitle,
                     items = player.mediaItems.mapNotNull { it.metadata },
                     mediaItemIndex = player.currentMediaItemIndex,
-                    position = player.songPosition(),
+                    position = player.currentPosition,
                 )
 
             val persistAutomix =
@@ -4624,7 +4466,7 @@ class MusicService :
             repeatMode = player.repeatMode,
             shuffleModeEnabled = player.shuffleModeEnabled,
             volume = playerVolume.value,
-            currentPosition = player.songPosition(),
+            currentPosition = player.currentPosition,
             currentMediaItemIndex = player.currentMediaItemIndex,
             playbackState = player.playbackState,
         )
@@ -5293,9 +5135,7 @@ class MusicService :
     private var automixEasing = false
 
     private fun automixOn(): Boolean =
-        dataStore.get(com.metrolist.music.constants.AutomixEnabledKey, false) && smoothSkipEnabled &&
-            // Automix knows the timing of the song's own audio, not of a video's.
-            !(::player.isInitialized && player.currentMediaItem?.videoAudioId != null)
+        dataStore.get(com.metrolist.music.constants.AutomixEnabledKey, false) && smoothSkipEnabled
 
     private fun automixNextMediaId(): String? =
         when {
@@ -6197,7 +6037,6 @@ class MusicService :
         const val NOTIFICATION_ID = 888
         const val ERROR_CODE_NO_STREAM = 1000001
         const val CHUNK_LENGTH = 512 * 1024L
-        private const val VIDEO_INTRO_WINDOW_MS = 5_000L
         const val AUTOMIX_SKIP_EASE_MS = 20_000L
         const val BEAT_PREP_DELAY_MS = 300L
         const val LYRIC_MUTE_MAX_WAIT_MS = 8_000L

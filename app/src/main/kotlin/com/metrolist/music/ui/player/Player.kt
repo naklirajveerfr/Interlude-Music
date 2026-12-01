@@ -242,7 +242,6 @@ fun BottomSheetPlayer(
     val playerConnection = LocalPlayerConnection.current ?: return
     val playerStyle by rememberEnumPreference(PlayerStyleKey, PlayerStyle.DEFAULT)
     CanvasPrefetchEffect()
-    MusicVideoAudioEffect()
     val useFullArtTest =
         playerStyle == PlayerStyle.FULLART &&
             LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE

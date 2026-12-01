@@ -41,9 +41,6 @@ class SleepTimer(
     val isActive: Boolean
         get() = triggerTime != -1L || pauseWhenSongEnd
 
-    /** Set while the player reloads the current song, so that it is not taken for the next one. */
-    var songUnchanged = false
-
     private fun notifyActive() = onActiveChanged(isActive)
 
     fun start(minute: Int) {
@@ -138,7 +135,7 @@ class SleepTimer(
         mediaItem: MediaItem?,
         reason: Int,
     ) {
-        if (pauseWhenSongEnd && !songUnchanged) {
+        if (pauseWhenSongEnd) {
             completeTimerAndPause()
         }
     }

@@ -89,7 +89,6 @@ import com.metrolist.music.ui.component.LocalMenuState
 import com.metrolist.music.db.entities.LyricsEntity
 import com.metrolist.music.lyrics.LyricsUtils
 import com.metrolist.music.models.MediaMetadata
-import com.metrolist.music.video.songPosition
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -138,9 +137,6 @@ fun SpotifyStylePlayerContent(
     // Hoist the density lookup and reuse the RenderEffect while the animated radius is unchanged.
     val blurRadiusPx = with(LocalDensity.current) { 24.dp.toPx() }
     val blurCache = remember { object { var radius = Float.NaN; var effect: RenderEffect? = null } }
-    // A video stands on plain black, where the scrims would only dull it and its glow.
-    var videoShowing by remember { mutableStateOf(false) }
-    val scrim = animateFloatAsState(if (videoShowing) 0f else 1f, tween(300), label = "scrim")
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
         Box(
@@ -164,17 +160,13 @@ fun SpotifyStylePlayerContent(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            PlayerMotionOverlay(
+            CanvasArtworkOverlay(
                 title = title,
                 artist = artist,
                 isPlaying = isPlaying,
                 modifier = Modifier.fillMaxSize(),
                 crop = true,
                 allowSpotify = true,
-                videoBackdrop = Color.Black,
-                // The highest point the video is raised toward: just under the Song / Video switch.
-                videoTop = if (albumName != null) 112.dp else 68.dp,
-                onVideoShowing = { videoShowing = it },
             )
         }
         Box(
@@ -185,12 +177,12 @@ fun SpotifyStylePlayerContent(
         // Scrims keep the white text readable on bright videos.
         Box(
             Modifier.fillMaxWidth().height(160.dp).align(Alignment.TopCenter)
-                .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) * scrim.value }
+                .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }
                 .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))),
         )
         Box(
             Modifier.fillMaxWidth().height(380.dp).align(Alignment.BottomCenter)
-                .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) * scrim.value }
+                .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))),
         )
 
@@ -229,15 +221,6 @@ fun SpotifyStylePlayerContent(
             IconButton(onClick = onMore) {
                 Icon(painterResource(R.drawable.more_vert), null, tint = Color.White)
             }
-        }
-
-        if (!showLyrics) {
-            SongVideoToggle(
-                Modifier.align(Alignment.TopCenter)
-                    .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }
-                    // Without a "Playing from" header the switch takes its place in the top bar.
-                    .statusBarsPadding().padding(top = if (albumName != null) 60.dp else 11.dp),
-            )
         }
 
         Column(
@@ -452,12 +435,7 @@ private fun LiveLyricLine(mediaMetadata: MediaMetadata?, positionProvider: () ->
     val synced = lines.any { it.time > 0L }
     val lineText by remember(lines) {
         derivedStateOf {
-            if (!synced) null else lines.getOrNull(
-                LyricsUtils.findCurrentLineIndex(
-                    lines,
-                    playerConnection.player.songPosition(positionProvider()),
-                ),
-            )?.text
+            if (!synced) null else lines.getOrNull(LyricsUtils.findCurrentLineIndex(lines, positionProvider()))?.text
         }
     }
 

@@ -774,7 +774,6 @@ val PlayerBlurLevelKey = androidx.datastore.preferences.core.floatPreferencesKey
 val PlayerBlurOpacityKey = androidx.datastore.preferences.core.floatPreferencesKey("playerBlurOpacity")
 
 val CanvasEnabledKey = androidx.datastore.preferences.core.booleanPreferencesKey("canvasEnabled")
-val MusicVideoModeKey = androidx.datastore.preferences.core.booleanPreferencesKey("musicVideoMode")
 val CanvasSourceKey = androidx.datastore.preferences.core.stringPreferencesKey("canvasSource")
 val SpotifyCanvasEnabledKey = androidx.datastore.preferences.core.booleanPreferencesKey("spotifyCanvasEnabled")
 val SpotifyConnectedKey = androidx.datastore.preferences.core.booleanPreferencesKey("spotifyConnected")

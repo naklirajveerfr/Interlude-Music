@@ -615,13 +615,12 @@ private fun ThumbnailItem(
 
                 if (item.mediaId == currentMediaId) {
                     val canvasIsPlaying by playerConnection.isPlaying.collectAsState()
-                    PlayerMotionOverlay(
+                    CanvasArtworkOverlay(
                         title = item.mediaMetadata.title?.toString().orEmpty(),
                         artist = item.mediaMetadata.artist?.toString().orEmpty(),
                         isPlaying = canvasIsPlaying,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    SongVideoToggle(Modifier.align(Alignment.BottomCenter).padding(10.dp), noteAbove = true)
                 }
             }
         }

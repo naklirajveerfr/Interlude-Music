@@ -65,7 +65,6 @@ import com.metrolist.music.lyrics.LyricsEntry
 import com.metrolist.music.lyrics.WordTimestamp
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.screens.settings.LyricsPosition
-import com.metrolist.music.video.songPosition
 import kotlinx.coroutines.isActive
 import kotlin.math.abs
 import kotlin.math.cos
@@ -356,8 +355,7 @@ private fun WordLevelLyrics(
                         lastUpdateTime = now
                     }
                     val elapsed = now - lastUpdateTime
-                    val timelinePos = lastPlayerPos + (if (playerConnection.player.isPlaying) elapsed else 0)
-                    smoothPosition = playerConnection.player.songPosition(timelinePos) + lyricsOffset
+                    smoothPosition = lastPlayerPos + lyricsOffset + (if (playerConnection.player.isPlaying) elapsed else 0)
                 }
             }
         }
