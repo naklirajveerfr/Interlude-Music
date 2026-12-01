@@ -51,7 +51,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.ui.text.style.TextAlign
 
 fun decodeDayTimes(raw: String): MutableMap<Int, Pair<String, String>> {
     if (raw.isBlank()) return mutableMapOf()
@@ -245,8 +244,8 @@ fun SleepTimerDialog(
         item {
             Text(
                 text = stringResource(R.string.sleep_timer),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
 
@@ -260,8 +259,7 @@ fun SleepTimerDialog(
                     selected = selectedRepeat == "daily",
                     onClick = { selectedRepeat = "daily" },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
-                    icon = {},
-                    label = { SegmentLabel(stringResource(R.string.sleep_timer_daily)) },
+                    label = { Text(stringResource(R.string.sleep_timer_daily)) },
                 )
                 SegmentedButton(
                     selected = selectedRepeat == "weekdays_weekends",
@@ -270,15 +268,13 @@ fun SleepTimerDialog(
                         if (!weekdaysEnabled && !weekendsEnabled) weekdaysEnabled = true
                     },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
-                    icon = {},
-                    label = { SegmentLabel(stringResource(R.string.sleep_timer_weekdays_weekends)) },
+                    label = { Text(stringResource(R.string.sleep_timer_weekdays_weekends)) },
                 )
                 SegmentedButton(
                     selected = selectedRepeat == "custom",
                     onClick = { selectedRepeat = "custom" },
                     shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
-                    icon = {},
-                    label = { SegmentLabel(stringResource(R.string.sleep_timer_custom)) },
+                    label = { Text(stringResource(R.string.sleep_timer_custom)) },
                 )
             }
         }
@@ -598,15 +594,6 @@ fun SleepTimerDialog(
 }
 
 @Composable
-private fun SegmentLabel(text: String) =
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        textAlign = TextAlign.Center,
-        maxLines = 2,
-    )
-
-@Composable
 private fun TimeRangeRow(
     startTime: String,
     endTime: String,
@@ -657,7 +644,6 @@ fun SleepTimerTimePickerDialog(
     DefaultDialog(
         title = { Text(title) },
         onDismiss = onDismiss,
-        maxWidth = timePickerDialogWidth(),
         buttons = {
             TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
             Button(onClick = {

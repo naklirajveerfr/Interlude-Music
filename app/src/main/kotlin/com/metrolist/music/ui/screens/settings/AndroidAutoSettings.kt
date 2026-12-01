@@ -8,7 +8,6 @@ package com.metrolist.music.ui.screens.settings
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
-import com.metrolist.music.ui.component.FrostedAlertDialog
 import com.metrolist.music.ui.component.GlassTopAppBar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -251,7 +250,7 @@ fun AndroidAutoSettings(
         var showTargetPlaylistDialog by remember { mutableStateOf(false) }
 
         if (showTargetPlaylistDialog) {
-            FrostedAlertDialog(
+            androidx.compose.material3.AlertDialog(
                 onDismissRequest = { showTargetPlaylistDialog = false },
                 title = { Text(stringResource(R.string.android_auto_target_playlist)) },
                 text = {

@@ -68,6 +68,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -120,6 +121,7 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import com.metrolist.music.ui.theme.GlassBackdrop
 import com.metrolist.music.ui.theme.LocalGlassHaze
+import com.metrolist.music.ui.theme.glass
 import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.window.Dialog
@@ -204,7 +206,6 @@ import com.metrolist.music.ui.component.AppNavigationBar
 import com.metrolist.music.ui.component.AppNavigationRail
 import com.metrolist.music.ui.component.BottomSheetMenu
 import com.metrolist.music.ui.component.BottomSheetPage
-import com.metrolist.music.ui.component.FrostedAlertDialog
 import com.metrolist.music.ui.component.LocalBottomSheetPageState
 import com.metrolist.music.ui.component.LocalMenuState
 import com.metrolist.music.ui.component.rememberBottomSheetState
@@ -229,8 +230,6 @@ import com.metrolist.music.utils.SearchRoutes
 import com.metrolist.music.utils.SyncUtils
 import com.metrolist.music.utils.ArtistNameAliases
 import com.metrolist.music.ui.component.UpdateInstallHost
-import com.metrolist.music.ui.component.dialogContainerColor
-import com.metrolist.music.ui.component.dialogPanel
 import com.metrolist.music.utils.UpdateInstaller
 import com.metrolist.music.utils.Updater
 import com.metrolist.music.utils.dataStore
@@ -1574,9 +1573,9 @@ class MainActivity : FragmentActivity() {
                                 properties = DialogProperties(usePlatformDefaultWidth = false),
                             ) {
                                 Surface(
-                                    modifier = Modifier.dialogPanel(RoundedCornerShape(16.dp)),
+                                    modifier = Modifier.padding(24.dp).glass(RoundedCornerShape(16.dp), tintAlpha = 0.55f),
                                     shape = RoundedCornerShape(16.dp),
-                                    color = dialogContainerColor(),
+                                    color = if (frostedUi) Color.Transparent else AlertDialogDefaults.containerColor,
                                     tonalElevation = if (frostedUi) 0.dp else AlertDialogDefaults.TonalElevation,
                                 ) {
                                     Column(
@@ -1606,7 +1605,7 @@ class MainActivity : FragmentActivity() {
                                     }
                                 }
                             }
-                            FrostedAlertDialog(
+                            AlertDialog(
                                 onDismissRequest = dismissUpdate,
                                 title = { Text(stringResource(R.string.update_available_title)) },
                                 text = {

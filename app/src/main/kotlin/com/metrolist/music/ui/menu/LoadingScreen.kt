@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import com.metrolist.music.ui.icons.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -33,8 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.music.R
-import com.metrolist.music.ui.component.dialogContainerColor
-import com.metrolist.music.ui.component.dialogPanel
 
 @Composable
 fun LoadingScreen(
@@ -55,10 +54,10 @@ fun LoadingScreen(
     ) {
         Column(
             modifier = Modifier
-                .dialogPanel(RoundedCornerShape(28.dp))
-                .fillMaxWidth()
-                .background(dialogContainerColor(), RoundedCornerShape(28.dp))
-                .padding(20.dp),
+                .fillMaxWidth(0.9f)
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
