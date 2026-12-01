@@ -84,7 +84,9 @@ import com.metrolist.music.models.toMediaMetadata
 import com.metrolist.music.playback.queues.ListQueue
 import com.metrolist.music.playback.queues.YouTubeQueue
 import com.metrolist.music.ui.component.LocalMenuState
+import com.metrolist.music.ui.component.SongListItem
 import com.metrolist.music.ui.component.YouTubeListItem
+import com.metrolist.music.ui.menu.SongMenu
 import com.metrolist.music.ui.menu.YouTubeAlbumMenu
 import com.metrolist.music.ui.menu.YouTubeArtistMenu
 import com.metrolist.music.ui.menu.YouTubePlaylistMenu
@@ -130,7 +132,6 @@ fun OnlineSearchScreen(
     val suggestedSongs by remember {
         flow { emitAll(database.suggestedSongs(LocalDateTime.now().minusHours(SUGGESTION_GAP_HOURS))) }
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val suggestedRowState = rememberLazyListState()
 
     LaunchedEffect(recentSongs.firstOrNull()?.id) {
         if (recentSongs.isNotEmpty()) recentRowState.animateScrollToItem(0)
@@ -425,14 +426,49 @@ fun OnlineSearchScreen(
                 onSongClick = playSong,
             )
 
-            songCardSection(
-                key = "suggested_songs",
-                title = R.string.suggestions,
-                songs = suggestedSongs,
-                rowState = suggestedRowState,
-                pureBlack = pureBlack,
-                onSongClick = playSong,
-            )
+            if (suggestedSongs.isNotEmpty()) {
+                item(key = "suggested_songs_header") {
+                    SongSectionTitle(title = R.string.suggestions, pureBlack = pureBlack)
+                }
+
+                items(suggestedSongs, key = { "suggested_song_${it.id}" }) { song ->
+                    val showMenu = {
+                        menuState.show {
+                            SongMenu(
+                                originalSong = song,
+                                onDismiss = {
+                                    menuState.dismiss()
+                                    onDismiss()
+                                },
+                            )
+                        }
+                    }
+
+                    SongListItem(
+                        song = song,
+                        isActive = song.id == mediaMetadata?.id,
+                        isPlaying = isPlaying,
+                        trailingContent = {
+                            IconButton(onClick = showMenu) {
+                                Icon(
+                                    painter = painterResource(R.drawable.more_vert),
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        modifier =
+                            Modifier
+                                .combinedClickable(
+                                    onClick = { playSong(song) },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        showMenu()
+                                    },
+                                ).background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
+                                .animateItem(),
+                    )
+                }
+            }
         }
 
         items(viewState.history, key = { "history_${it.query}" }) { history ->
@@ -768,15 +804,7 @@ private fun LazyListScope.songCardSection(
     if (songs.isEmpty()) return
 
     item(key = "${key}_header") {
-        Text(
-            text = stringResource(title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-        )
+        SongSectionTitle(title = title, pureBlack = pureBlack)
     }
 
     item(key = "${key}_row") {
@@ -797,6 +825,22 @@ private fun LazyListScope.songCardSection(
             }
         }
     }
+}
+
+@Composable
+private fun SongSectionTitle(
+    @StringRes title: Int,
+    pureBlack: Boolean,
+) {
+    Text(
+        text = stringResource(title),
+        style = MaterialTheme.typography.titleMedium,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+    )
 }
 
 @Composable

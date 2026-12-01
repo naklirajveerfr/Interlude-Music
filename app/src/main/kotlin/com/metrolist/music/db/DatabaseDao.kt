@@ -569,7 +569,7 @@ interface DatabaseDao {
     )
     fun suggestedSongs(
         playedBefore: LocalDateTime,
-        limit: Int = 10,
+        limit: Int = 8,
     ): Flow<List<Song>>
 
     @Transaction
