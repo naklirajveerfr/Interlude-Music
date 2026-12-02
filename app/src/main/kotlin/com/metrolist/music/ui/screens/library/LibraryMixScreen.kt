@@ -8,7 +8,9 @@ package com.metrolist.music.ui.screens.library
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -18,8 +20,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -491,6 +495,36 @@ fun LibraryMixScreen(
                 listOf<Pair<String?, List<LocalItem>>>(null to filteredItems)
             }
 
+        val artistsAsRow = normalizedQuery.isBlank()
+        val artistsRow: @Composable (List<LocalItem>) -> Unit = { artists ->
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(items = artists.filterIsInstance<Artist>(), key = { it.id }) { artist ->
+                    ArtistGridItem(
+                        artist = artist,
+                        modifier =
+                            Modifier
+                                .width(GridThumbnailHeight)
+                                .combinedClickable(
+                                    onClick = { navController.navigate("artist/${artist.id}") },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        menuState.show {
+                                            ArtistMenu(
+                                                originalArtist = artist,
+                                                coroutineScope = coroutineScope,
+                                                onDismiss = menuState::dismiss,
+                                            )
+                                        }
+                                    },
+                                ),
+                    )
+                }
+            }
+        }
+
         when (viewType) {
             LibraryViewType.LIST -> {
                 LazyColumn(
@@ -529,8 +563,14 @@ fun LibraryMixScreen(
                             NavigationTitle(title = sectionTitle, modifier = Modifier.animateItem())
                         }
                     }
+                    val isArtistRow = artistsAsRow && sectionTitle == artistsTitle
+                    if (isArtistRow) {
+                        item(key = "artists_row", contentType = CONTENT_TYPE_HEADER) {
+                            artistsRow(sectionItems)
+                        }
+                    }
                     items(
-                        items = sectionItems,
+                        items = if (isArtistRow) emptyList() else sectionItems,
                         key = { it.id },
                         contentType = { CONTENT_TYPE_PLAYLIST },
                     ) { item ->
@@ -785,8 +825,18 @@ fun LibraryMixScreen(
                             NavigationTitle(title = sectionTitle, modifier = Modifier.animateItem())
                         }
                     }
+                    val isArtistRow = artistsAsRow && sectionTitle == artistsTitle
+                    if (isArtistRow) {
+                        item(
+                            key = "artists_row",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            artistsRow(sectionItems)
+                        }
+                    }
                     items(
-                        items = sectionItems,
+                        items = if (isArtistRow) emptyList() else sectionItems,
                         key = { it.id },
                         contentType = { CONTENT_TYPE_PLAYLIST },
                     ) { item ->
