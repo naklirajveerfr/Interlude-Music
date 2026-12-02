@@ -23,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import com.metrolist.music.ui.icons.painterResource
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -65,28 +67,34 @@ private fun QuickCard(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier =
             modifier
-                .height(104.dp)
+                .height(112.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                .background(
+                    MaterialTheme.colorScheme.primary
+                        .copy(alpha = 0.14f)
+                        .compositeOver(MaterialTheme.colorScheme.surfaceContainer),
+                )
                 .clickable(onClick = card.onClick)
                 .padding(16.dp),
     ) {
         Icon(
             painter = painterResource(card.icon),
             contentDescription = null,
-            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(28.dp),
         )
         Column {
             Text(
                 text = card.title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (card.subtitle != null) {
                 Text(
                     text = card.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

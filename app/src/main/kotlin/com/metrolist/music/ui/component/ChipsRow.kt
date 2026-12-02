@@ -63,6 +63,7 @@ fun <E> ChipsRow(
     onValueUpdate: (E) -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    emphasizeSelected: Boolean = false,
 ) {
     Row(
         modifier =
@@ -77,9 +78,17 @@ fun <E> ChipsRow(
             FilterChip(
                 label = { Text(label) },
                 selected = currentValue == value,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = containerColor,
-                ),
+                colors = if (emphasizeSelected) {
+                    FilterChipDefaults.filterChipColors(
+                        containerColor = containerColor,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    )
+                } else {
+                    FilterChipDefaults.filterChipColors(
+                        containerColor = containerColor,
+                    )
+                },
                 onClick = { onValueUpdate(value) },
                 shape = RoundedCornerShape(16.dp),
                 border = null
