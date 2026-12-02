@@ -80,6 +80,7 @@ import com.metrolist.music.constants.ShowTopPlaylistKey
 import com.metrolist.music.constants.YtmSyncKey
 import com.metrolist.music.db.entities.Album
 import com.metrolist.music.db.entities.Artist
+import com.metrolist.music.db.entities.LocalItem
 import com.metrolist.music.db.entities.Playlist
 import com.metrolist.music.db.entities.PlaylistEntity
 import com.metrolist.music.db.entities.Song
@@ -96,6 +97,7 @@ import com.metrolist.music.ui.component.CreatePlaylistDialog
 import com.metrolist.music.ui.component.LibrarySearchEmptyPlaceholder
 import com.metrolist.music.ui.component.LibrarySearchHeader
 import com.metrolist.music.ui.component.LocalMenuState
+import com.metrolist.music.ui.component.NavigationTitle
 import com.metrolist.music.ui.component.PlaylistGridItem
 import com.metrolist.music.ui.component.PlaylistListItem
 import com.metrolist.music.ui.component.SongGridItem
@@ -476,6 +478,19 @@ fun LibraryMixScreen(
                     onRefresh = viewModel::refresh,
                 ),
     ) {
+        val playlistsTitle = stringResource(R.string.filter_playlists)
+        val artistsTitle = stringResource(R.string.filter_artists)
+        // Without a search the library is split into Playlists and Artists; searching keeps the mixed result list.
+        val mixSections =
+            if (normalizedQuery.isBlank()) {
+                listOf(
+                    playlistsTitle to filteredItems.filter { it is Playlist },
+                    artistsTitle to filteredItems.filter { it is Artist },
+                ).filter { it.second.isNotEmpty() }
+            } else {
+                listOf<Pair<String?, List<LocalItem>>>(null to filteredItems)
+            }
+
         when (viewType) {
             LibraryViewType.LIST -> {
                 LazyColumn(
@@ -505,8 +520,17 @@ fun LibraryMixScreen(
                         }
                     }
 
+                    mixSections.forEach { (sectionTitle, sectionItems) ->
+                    if (sectionTitle != null) {
+                        item(
+                            key = "section_$sectionTitle",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            NavigationTitle(title = sectionTitle, modifier = Modifier.animateItem())
+                        }
+                    }
                     items(
-                        items = filteredItems,
+                        items = sectionItems,
                         key = { it.id },
                         contentType = { CONTENT_TYPE_PLAYLIST },
                     ) { item ->
@@ -699,6 +723,7 @@ fun LibraryMixScreen(
                             }
                         }
                     }
+                    }
 
                     if (
                         filteredItems.isEmpty() &&
@@ -750,8 +775,18 @@ fun LibraryMixScreen(
                         }
                     }
 
+                    mixSections.forEach { (sectionTitle, sectionItems) ->
+                    if (sectionTitle != null) {
+                        item(
+                            key = "section_$sectionTitle",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            NavigationTitle(title = sectionTitle, modifier = Modifier.animateItem())
+                        }
+                    }
                     items(
-                        items = filteredItems,
+                        items = sectionItems,
                         key = { it.id },
                         contentType = { CONTENT_TYPE_PLAYLIST },
                     ) { item ->
@@ -878,6 +913,7 @@ fun LibraryMixScreen(
                                 )
                             }
                         }
+                    }
                     }
 
                     if (

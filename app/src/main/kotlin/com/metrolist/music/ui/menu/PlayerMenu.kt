@@ -11,6 +11,11 @@ import android.media.audiofx.AudioEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.res.Configuration
+import android.database.ContentObserver
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -50,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -128,7 +134,23 @@ fun PlayerMenu(
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
-    val playerVolume = playerConnection.service.playerVolume.collectAsStateWithLifecycle()
+    var systemVolume by remember { mutableFloatStateOf(0f) }
+    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    DisposableEffect(audioManager) {
+        val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        fun current() = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        systemVolume = current().toFloat() / maxVolume
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                // Ignore the echo of our own change so the slider doesn't snap while dragging.
+                if (Math.round(systemVolume * maxVolume) != current()) {
+                    systemVolume = current().toFloat() / maxVolume
+                }
+            }
+        }
+        context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+    }
 
     // Cast state for volume control - safely access castConnectionHandler to prevent crashes
     val castHandler =
@@ -295,12 +317,18 @@ fun PlayerMenu(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 VolumeSlider(
-                    value = if (isCasting) castVolume else playerVolume.value,
+                    value = if (isCasting) castVolume else systemVolume,
                     onValueChange = { volume ->
                         if (isCasting) {
                             castHandler?.setVolume(volume)
                         } else {
-                            playerConnection.service.playerVolume.value = volume
+                            systemVolume = volume
+                            val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                            audioManager.setStreamVolume(
+                                AudioManager.STREAM_MUSIC,
+                                Math.round(volume * maxVolume),
+                                0,
+                            )
                         }
                     },
                     modifier = Modifier.weight(1f),

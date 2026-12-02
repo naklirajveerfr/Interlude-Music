@@ -1609,20 +1609,39 @@ fun AppearanceSettings(
             items =
                 listOfNotNull(
                     Material3SettingsItem(
-                        icon = painterResource(R.drawable.gradient),
-                        title = { Text(stringResource(R.string.player_background_style)) },
+                        icon = painterResource(R.drawable.palette),
+                        title = { Text("Player style") },
                         description = {
                             Text(
-                                when (playerBackground) {
-                                    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
-                                    PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
-                                    PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
+                                when (playerStyle) {
+                                    PlayerStyle.DEFAULT -> "Default"
+                                    PlayerStyle.FULLART -> "Full Art"
+                                    PlayerStyle.SPOTIFY -> "Immersive"
+                                    PlayerStyle.MINIMAL -> "Minimal"
                                 },
                             )
                         },
-                        onClick = { showPlayerBackgroundDialog = true },
-                    enabled = !isFullArtStyle && !isImmersiveStyle,
-                ),
+                        onClick = { showPlayerStyleDialog = true },
+                    ),
+                    if (!isImmersiveStyle) {
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.gradient),
+                            title = { Text(stringResource(R.string.player_background_style)) },
+                            description = {
+                                Text(
+                                    when (playerBackground) {
+                                        PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
+                                        PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
+                                        PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
+                                    },
+                                )
+                            },
+                            onClick = { showPlayerBackgroundDialog = true },
+                            enabled = !isFullArtStyle,
+                        )
+                    } else {
+                        null
+                    },
                     if (playerBackground == PlayerBackgroundStyle.BLUR && !isFullArtStyle && !isImmersiveStyle) {
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.gradient),
@@ -1657,46 +1676,53 @@ fun AppearanceSettings(
                         },
                         onClick = { onHidePlayerThumbnailChange(!hidePlayerThumbnail) },
                     ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.crop),
-                        title = { Text(stringResource(R.string.crop_album_art)) },
-                        description = { Text(stringResource(R.string.crop_album_art_desc)) },
-                        trailingContent = {
-                            Switch(
-                                checked = cropAlbumArt,
-                                onCheckedChange = onCropAlbumArtChange,
-                                enabled = !isFullArtStyle && !isImmersiveStyle,
-                                thumbContent = {
-                                    Icon(
-                                        painter =
-                                            painterResource(
-                                                id = if (cropAlbumArt) R.drawable.check else R.drawable.close,
-                                            ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                                    )
-                                },
-                            )
-                        },
-                        onClick = { onCropAlbumArtChange(!cropAlbumArt) },
-                    enabled = !isFullArtStyle && !isImmersiveStyle,
-                ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.palette),
-                        title = { Text(stringResource(R.string.player_buttons_style)) },
-                        description = {
-                            Text(
-                                when (playerButtonsStyle) {
-                                    PlayerButtonsStyle.DEFAULT -> stringResource(R.string.default_style)
-                                    PlayerButtonsStyle.PRIMARY -> stringResource(R.string.primary_color_style)
-                                    PlayerButtonsStyle.TERTIARY -> stringResource(R.string.tertiary_color_style)
-                                },
-                            )
-                        },
-                        onClick = { showPlayerButtonsStyleDialog = true },
-                        enabled = !isImmersiveStyle,
-                    ),
-                    if (!isMinimalStyle) {
+                    if (!isImmersiveStyle) {
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.crop),
+                            title = { Text(stringResource(R.string.crop_album_art)) },
+                            description = { Text(stringResource(R.string.crop_album_art_desc)) },
+                            trailingContent = {
+                                Switch(
+                                    checked = cropAlbumArt,
+                                    onCheckedChange = onCropAlbumArtChange,
+                                    enabled = !isFullArtStyle,
+                                    thumbContent = {
+                                        Icon(
+                                            painter =
+                                                painterResource(
+                                                    id = if (cropAlbumArt) R.drawable.check else R.drawable.close,
+                                                ),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                                        )
+                                    },
+                                )
+                            },
+                            onClick = { onCropAlbumArtChange(!cropAlbumArt) },
+                            enabled = !isFullArtStyle,
+                        )
+                    } else {
+                        null
+                    },
+                    if (!isImmersiveStyle) {
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.palette),
+                            title = { Text(stringResource(R.string.player_buttons_style)) },
+                            description = {
+                                Text(
+                                    when (playerButtonsStyle) {
+                                        PlayerButtonsStyle.DEFAULT -> stringResource(R.string.default_style)
+                                        PlayerButtonsStyle.PRIMARY -> stringResource(R.string.primary_color_style)
+                                        PlayerButtonsStyle.TERTIARY -> stringResource(R.string.tertiary_color_style)
+                                    },
+                                )
+                            },
+                            onClick = { showPlayerButtonsStyleDialog = true },
+                        )
+                    } else {
+                        null
+                    },
+                    if (!isMinimalStyle && !isImmersiveStyle) {
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.palette),
                             title = { Text("Player button shape") },
@@ -1715,23 +1741,7 @@ fun AppearanceSettings(
                     } else {
                         null
                     },
-
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.palette),
-                        title = { Text("Player style") },
-                        description = {
-                            Text(
-                                when (playerStyle) {
-                                    PlayerStyle.DEFAULT -> "Default"
-                                    PlayerStyle.FULLART -> "Full Art"
-                                    PlayerStyle.SPOTIFY -> "Immersive"
-                                    PlayerStyle.MINIMAL -> "Minimal"
-                                },
-                            )
-                        },
-                        onClick = { showPlayerStyleDialog = true },
-                    ),
-                    if (!isMinimalStyle) {
+                    if (!isMinimalStyle && !isImmersiveStyle) {
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.sliders),
                             title = { Text(stringResource(R.string.player_slider_style)) },

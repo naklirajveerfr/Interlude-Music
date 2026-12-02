@@ -1,12 +1,15 @@
 package com.metrolist.music.ui.player
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
@@ -30,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,11 +80,13 @@ internal fun ColumnScope.AudioOutputMenuContent(
     val scope = rememberCoroutineScope()
     var connecting by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(output) { connecting = null }
-    val others = remember(output) {
-        val paired = pairedAudioDevices(context).filter { !output.isBluetooth || it != output.name }
+    val bluetoothOn = rememberBluetoothEnabled()
+    val others = remember(output, bluetoothOn) {
+        val paired = if (bluetoothOn) pairedAudioDevices(context) else emptyList()
+        val pairedOthers = paired.filter { !output.isBluetooth || it != output.name }
         val phone = AudioOutput(false, phoneLabel).takeIf { output.isBluetooth || output.isWired }
         val wired = connectedWiredOutput(context).takeIf { !output.isWired }
-        listOfNotNull(phone, wired) + paired.map { AudioOutput(true, it) }
+        listOfNotNull(phone, wired) + pairedOthers.map { AudioOutput(true, it) }
     }
 
     run {
@@ -175,7 +181,7 @@ internal fun ColumnScope.AudioOutputMenuContent(
             ) {
                 Icon(painterResource(R.drawable.bluetooth), null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
                 Text(
-                    stringResource(R.string.audio_output_find_bluetooth),
+                    stringResource(if (bluetoothOn) R.string.audio_output_find_bluetooth else R.string.audio_output_turn_on_bluetooth),
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,
@@ -184,6 +190,25 @@ internal fun ColumnScope.AudioOutputMenuContent(
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+/** Live Bluetooth on/off state; unknown adapters count as on so the normal list still shows. */
+@Composable
+private fun rememberBluetoothEnabled(): Boolean {
+    val context = LocalContext.current
+    fun read() = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter?.isEnabled ?: true
+    var enabled by remember { mutableStateOf(read()) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                enabled = read()
+            }
+        }
+        context.registerReceiver(receiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
+        enabled = read()
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return enabled
 }
 
 /** Names of paired Bluetooth audio devices. Empty without the Bluetooth permission. */
