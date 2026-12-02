@@ -5,6 +5,22 @@
 
 package com.metrolist.music.ui.screens.library
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +64,7 @@ fun LibraryQuickCards(
         cards.chunked(2).forEach { rowCards ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 rowCards.forEach { card ->
-                    QuickCard(card, Modifier.weight(1f))
+                    QuickCard(card, cards.indexOf(card), Modifier.weight(1f))
                 }
                 if (rowCards.size == 1) {
                     Spacer(Modifier.weight(1f))
@@ -61,12 +77,37 @@ fun LibraryQuickCards(
 @Composable
 private fun QuickCard(
     card: LibraryQuickCard,
+    index: Int,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "quickCardPress",
+    )
+    // Cards fade and slide up one after another the first time the Library opens.
+    var entered by rememberSaveable { mutableStateOf(false) }
+    val enter = remember { Animatable(if (entered) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!entered) {
+            delay(index * 50L)
+            enter.animateTo(1f, tween(350))
+            entered = true
+        }
+    }
+
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier =
             modifier
+                .graphicsLayer {
+                    alpha = enter.value
+                    translationY = (1f - enter.value) * 24.dp.toPx()
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
                 .height(112.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(
@@ -74,7 +115,11 @@ private fun QuickCard(
                         .copy(alpha = 0.14f)
                         .compositeOver(MaterialTheme.colorScheme.surfaceContainer),
                 )
-                .clickable(onClick = card.onClick)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = card.onClick,
+                )
                 .padding(16.dp),
     ) {
         Icon(
