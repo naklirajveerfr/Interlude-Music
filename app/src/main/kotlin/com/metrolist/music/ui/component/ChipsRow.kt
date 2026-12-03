@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import com.metrolist.music.ui.icons.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,7 +63,10 @@ fun <E> ChipsRow(
     currentValue: E,
     onValueUpdate: (E) -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color =
+        MaterialTheme.colorScheme.primary
+            .copy(alpha = 0.12f)
+            .compositeOver(MaterialTheme.colorScheme.surfaceContainer),
     emphasizeSelected: Boolean = false,
 ) {
     Row(
