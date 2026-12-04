@@ -59,6 +59,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.music.LocalNavController
 import com.metrolist.music.R
@@ -67,7 +70,17 @@ import kotlinx.coroutines.delay
 
 /** Width and glass strength of the player's sleep timer dialogs. */
 val SleepTimerDialogMaxWidth = 320.dp
-const val SleepTimerGlassAlpha = 0.7f
+const val SleepTimerGlassAlpha = 0.5f
+
+/** How much the screen behind the sleep timer dialogs is darkened. */
+private const val SleepTimerDimAmount = 0.25f
+
+/** Call from inside a dialog's content to lighten the dim behind that dialog. */
+@Composable
+fun SleepTimerDialogDim() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect { window?.setDimAmount(SleepTimerDimAmount) }
+}
 
 @Composable
 fun DefaultDialog(

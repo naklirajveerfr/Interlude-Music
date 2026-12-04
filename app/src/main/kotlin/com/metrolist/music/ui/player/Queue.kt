@@ -131,6 +131,7 @@ import com.metrolist.music.ui.component.CreatePlaylistDialog
 import com.metrolist.music.ui.component.LocalBottomSheetPageState
 import com.metrolist.music.ui.component.LocalMenuState
 import com.metrolist.music.ui.component.MediaMetadataListItem
+import com.metrolist.music.ui.component.SleepTimerDialogDim
 import com.metrolist.music.ui.component.SleepTimerDialogMaxWidth
 import com.metrolist.music.ui.component.SleepTimerGlassAlpha
 import com.metrolist.music.ui.menu.PlayerMenu
@@ -582,6 +583,7 @@ fun Queue(
             if (showSleepTimerDialog) {
                 ActionPromptDialog(
                     titleBar = {
+                        SleepTimerDialogDim()
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center,

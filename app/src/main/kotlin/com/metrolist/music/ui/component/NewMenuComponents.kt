@@ -6,7 +6,7 @@
 package com.metrolist.music.ui.component
 
 import com.metrolist.music.ui.theme.LocalFrostedUi
-import com.metrolist.music.ui.theme.GlassBorderColor
+import com.metrolist.music.ui.theme.MenuGlassBorderColor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -46,11 +46,11 @@ private fun NewActionButton(
     onClick: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    backgroundColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    backgroundColor: Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     val animatedBackground by animateColorAsState(
-        targetValue = if (enabled) backgroundColor else backgroundColor.copy(alpha = 0.5f),
+        targetValue = if (enabled) backgroundColor else backgroundColor.copy(alpha = backgroundColor.alpha * 0.5f),
         animationSpec = tween(200),
         label = "background",
     )
@@ -81,7 +81,7 @@ private fun NewActionButton(
         shape = RoundedCornerShape(16.dp),
         elevation =
             CardDefaults.cardElevation(),
-        border = if (LocalFrostedUi.current) BorderStroke(0.75.dp, GlassBorderColor) else null,
+        border = if (LocalFrostedUi.current) BorderStroke(0.75.dp, MenuGlassBorderColor) else null,
     ) {
         Column(
             modifier =
@@ -142,7 +142,7 @@ fun NewActionGrid(
                             ) {
                                 action.backgroundColor
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                             },
                         contentColor =
                             if (action.contentColor !=

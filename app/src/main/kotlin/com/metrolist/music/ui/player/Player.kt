@@ -222,6 +222,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
 import com.metrolist.music.ui.component.Icon as MIcon
+import com.metrolist.music.ui.component.SleepTimerDialogDim
 import com.metrolist.music.ui.component.SleepTimerDialogMaxWidth
 import com.metrolist.music.ui.component.SleepTimerGlassAlpha
 import com.metrolist.music.constants.SleepTimerDefaultKey
@@ -703,7 +704,10 @@ fun BottomSheetPlayer(
                     contentDescription = null,
                 )
             },
-            title = { Text(stringResource(R.string.sleep_timer)) },
+            title = {
+                SleepTimerDialogDim()
+                Text(stringResource(R.string.sleep_timer))
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1142,7 +1146,7 @@ fun BottomSheetPlayer(
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             color = TextBackgroundColor,

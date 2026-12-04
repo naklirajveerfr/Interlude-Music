@@ -5,6 +5,12 @@
 
 package com.metrolist.music.ui.screens.playlist
 
+import androidx.compose.runtime.derivedStateOf
+import com.metrolist.music.ui.component.heroTopBarColors
+import com.metrolist.music.ui.component.PlaylistHeroHeader
+import com.metrolist.music.extensions.toMediaItem
+import com.metrolist.music.playback.queues.YouTubeQueue
+import com.metrolist.music.playback.queues.ListQueue
 import com.metrolist.music.ui.component.GlassTopAppBar
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -191,6 +197,17 @@ fun OnlinePlaylistScreen(
         BackHandler(onBack = onExitSelectionMode)
     }
 
+    val hasHeader = playlist != null && songs.isNotEmpty()
+    val transparentAppBar by remember(isSearching, inSelectMode, hasHeader) {
+        derivedStateOf {
+            !isSearching &&
+                !inSelectMode &&
+                hasHeader &&
+                lazyListState.firstVisibleItemIndex == 0 &&
+                lazyListState.firstVisibleItemScrollOffset < 100
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = lazyListState,
@@ -361,6 +378,7 @@ fun OnlinePlaylistScreen(
         }
 
         GlassTopAppBar(
+            colors = heroTopBarColors(transparentAppBar),
             title = {
                 if (inSelectMode) {
                     Text(
@@ -500,46 +518,44 @@ private fun OnlinePlaylistHeader(
     val menuState = LocalMenuState.current
     val syncUtils = LocalSyncUtils.current
 
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Surface(
-            modifier =
-                Modifier
-                    .size(240.dp)
-                    .shadow(
-                        elevation = 24.dp,
-                        shape = RoundedCornerShape(3.dp),
-                        spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+    PlaylistHeroHeader(
+        name = playlist.title,
+        onPlay = {
+            if (!isListenTogetherGuest && songs.isNotEmpty()) {
+                playerConnection.playQueue(
+                    YouTubePlaylistQueue(
+                        playlistId = playlist.id,
+                        playlistTitle = playlist.title,
+                        initialSongs = songs,
+                        initialContinuation = continuation,
                     ),
-            shape = RoundedCornerShape(3.dp),
-        ) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(playlist.thumbnail?.resize(1080, 1080)).build(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = playlist.title,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 32.dp),
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
+                )
+            }
+        },
+        onShuffle = {
+            if (!isListenTogetherGuest && songs.isNotEmpty()) {
+                val shuffleEndpoint = playlist.shuffleEndpoint
+                playerConnection.playQueue(
+                    if (shuffleEndpoint != null) {
+                        YouTubeQueue(shuffleEndpoint)
+                    } else {
+                        ListQueue(title = playlist.title, items = songs.shuffled().map { it.toMediaItem() })
+                    },
+                )
+            }
+        },
+        onMore = {
+            menuState.show {
+                        YouTubePlaylistMenu(
+                            playlist = playlist,
+                            songs = songs,
+                            coroutineScope = coroutineScope,
+                            onDismiss = menuState::dismiss,
+                        )
+                    }
+        },
+        modifier = modifier,
+        details = {
         // Creator row - channel avatar + name centered
         val author = playlist.author
         if (author != null) {
@@ -572,8 +588,6 @@ private fun OnlinePlaylistHeader(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-
-            Spacer(modifier = Modifier.height(4.dp))
         }
 
         // Metadata row - song count, duration
@@ -595,153 +609,23 @@ private fun OnlinePlaylistHeader(
             text = metadataText,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 32.dp),
         )
-
-        Spacer(modifier = Modifier.height(4.dp))
 
         // Description
         val description = playlist.description
         if (!description.isNullOrBlank()) {
             ExpandableText(
                 text = description,
-                modifier = Modifier.padding(horizontal = 32.dp),
                 collapsedMaxLines = 3,
             )
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Like Button - Smaller secondary button
-            Surface(
-                onClick = {
-                    if (dbPlaylist != null) {
-                        database.transaction {
-                            val currentPlaylist = dbPlaylist.playlist
-                            update(currentPlaylist, playlist)
-                            update(currentPlaylist.toggleLike())
-                        }
-                    } else {
-                        coroutineScope.launch(Dispatchers.IO) {
-                            val playlistEntity =
-                                PlaylistEntity(
-                                    name = playlist.title,
-                                    browseId = playlist.id,
-                                    thumbnailUrl = playlist.thumbnail,
-                                    isEditable = playlist.isEditable,
-                                    remoteSongCount =
-                                        playlist.songCountText?.let {
-                                            Regex("""\d+""").find(it)?.value?.toIntOrNull()
-                                        },
-                                    playEndpointParams = playlist.playEndpoint?.params,
-                                    shuffleEndpointParams = playlist.shuffleEndpoint?.params,
-                                    radioEndpointParams = playlist.radioEndpoint?.params,
-                                ).toggleLike()
-                            val songMetadata = songs.map { it.toMediaMetadata() }
-                            database.withTransaction {
-                                insert(playlistEntity)
-                                songMetadata.onEach { insert(it) }
-                                val songIds = songMetadata.map { it.id to it.setVideoId }
-                                val createdPlaylist =
-                                    database.playlistBlocking(playlistEntity.id)
-                                        ?: throw IllegalStateException("Failed to create playlist")
-                                database.addSongsToPlaylist(createdPlaylist, songIds)
-                            }
-                        }
-                    }
-                },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter =
-                            painterResource(
-                                if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border,
-                            ),
-                        contentDescription = null,
-                        tint =
-                            if (dbPlaylist?.playlist?.bookmarkedAt != null) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-
-            // Play Button - Larger primary circular button
-            Surface(
-                onClick = {
-                    if (!isListenTogetherGuest && songs.isNotEmpty()) {
-                        playerConnection.playQueue(
-                            YouTubePlaylistQueue(
-                                playlistId = playlist.id,
-                                playlistTitle = playlist.title,
-                                initialSongs = songs,
-                                initialContinuation = continuation,
-                            ),
-                        )
-                    }
-                },
-                color = MaterialTheme.colorScheme.primary,
-                shape = CircleShape,
-                modifier = Modifier.size(72.dp),
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = stringResource(R.string.play),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-            }
-
-            // Menu Button - Smaller secondary button
-            Surface(
-                onClick = {
-                    menuState.show {
-                        YouTubePlaylistMenu(
-                            playlist = playlist,
-                            songs = songs,
-                            coroutineScope = coroutineScope,
-                            onDismiss = menuState::dismiss,
-                        )
-                    }
-                },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-        }
+        },
+    ) {
+        AsyncImage(
+            model = ImageRequest.Builder(LocalContext.current).data(playlist.thumbnail?.resize(1200, 1200)).build(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }

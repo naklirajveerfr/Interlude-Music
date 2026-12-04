@@ -5,6 +5,10 @@
 
 package com.metrolist.music.ui.menu
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.mutableLongStateOf
+import kotlinx.coroutines.delay
+import com.metrolist.music.utils.makeTimeString
 import android.content.Context
 import android.content.Intent
 import android.media.audiofx.AudioEffect
@@ -169,6 +173,19 @@ fun PlayerMenu(
     val nmShuffle by playerConnection.shuffleModeEnabled.collectAsStateWithLifecycle()
     val nmRepeat by playerConnection.repeatMode.collectAsStateWithLifecycle()
     val sleepTimerActive by playerConnection.service.sleepTimerActive.collectAsStateWithLifecycle()
+    val activeButtonColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+    var sleepTimerTimeLeft by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(sleepTimerActive) {
+        while (sleepTimerActive) {
+            sleepTimerTimeLeft =
+                if (playerConnection.service.sleepTimer?.pauseWhenSongEnd == true) {
+                    playerConnection.player.duration - playerConnection.player.currentPosition
+                } else {
+                    (playerConnection.service.sleepTimer?.triggerTime ?: 0L) - System.currentTimeMillis()
+                }
+            delay(1000L)
+        }
+    }
     val (castEnabled) = rememberPreference(EnableGoogleCastKey, defaultValue = true)
     val castMenuHandle = remember { CastMenuHandle() }
 
@@ -338,11 +355,9 @@ fun PlayerMenu(
         }
     }
 
-    Spacer(modifier = Modifier.height(20.dp))
+    Spacer(modifier = Modifier.height(8.dp))
 
-    HorizontalDivider()
-
-    Spacer(modifier = Modifier.height(12.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -437,6 +452,7 @@ fun PlayerMenu(
                                 },
                                 text = if (nmShuffle) "Shuffle: On" else "Shuffle: Off",
                                 onClick = { playerConnection.player.shuffleModeEnabled = !nmShuffle },
+                                backgroundColor = if (nmShuffle) activeButtonColor else Color.Unspecified,
                             )
                         } else {
                             null
@@ -470,6 +486,12 @@ fun PlayerMenu(
                                         else -> "Repeat: Off"
                                     },
                                 onClick = { playerConnection.player.toggleRepeatMode() },
+                                backgroundColor =
+                                    if (nmRepeat != androidx.media3.common.Player.REPEAT_MODE_OFF) {
+                                        activeButtonColor
+                                    } else {
+                                        Color.Unspecified
+                                    },
                             )
                         } else {
                             null
@@ -489,11 +511,21 @@ fun PlayerMenu(
                                             },
                                     )
                                 },
-                                text = stringResource(R.string.sleep_timer),
+                                text =
+                                    if (sleepTimerActive) {
+                                        makeTimeString(sleepTimerTimeLeft)
+                                    } else {
+                                        stringResource(R.string.sleep_timer)
+                                    },
                                 onClick = {
-                                    onShowSleepTimer()
-                                    onDismiss()
+                                    if (sleepTimerActive) {
+                                        playerConnection.service.sleepTimer?.clear()
+                                    } else {
+                                        onShowSleepTimer()
+                                        onDismiss()
+                                    }
                                 },
+                                backgroundColor = if (sleepTimerActive) activeButtonColor else Color.Unspecified,
                             )
                         } else {
                             null
@@ -504,25 +536,6 @@ fun PlayerMenu(
                                 text = stringResource(R.string.google_cast),
                                 onClick = {
                                     castMenuHandle.open()
-                                    onDismiss()
-                                },
-                            )
-                        } else {
-                            null
-                        },
-                        if (onShowSleepTimer != null && sleepTimerActive) {
-                            NewAction(
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.close),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(32.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
-                                text = stringResource(R.string.sleep_timer_off),
-                                onClick = {
-                                    playerConnection.service.sleepTimer?.clear()
                                     onDismiss()
                                 },
                             )

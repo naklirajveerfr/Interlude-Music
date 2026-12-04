@@ -5,6 +5,8 @@
 
 package com.metrolist.music
 
+import androidx.compose.ui.unit.sp
+import com.metrolist.music.ui.theme.bbh_bartle
 import com.metrolist.music.ui.theme.LocalGlassBlur
 import com.metrolist.music.ui.theme.LocalFrostedUi
 import com.metrolist.music.constants.DefaultOpaqueMenuBlurLevel
@@ -1155,8 +1157,10 @@ class MainActivity : FragmentActivity() {
                                                     )
                                                     Spacer(Modifier.width(2.dp))
                                                     Text(
-                                                        text = stringResource(R.string.interlude_title),
-                                                        style = MaterialTheme.typography.titleLarge,
+                                                        text = stringResource(R.string.interlude_title).uppercase(),
+                                                        fontFamily = bbh_bartle,
+                                                        fontSize = 13.sp,
+                                                        maxLines = 1,
                                                     )
                                                 }
                                             } else {

@@ -245,7 +245,7 @@ fun FullArtPlayerContent(
                         title, color = textColor, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         artist, color = textColor.copy(alpha = 0.7f), maxLines = 1,

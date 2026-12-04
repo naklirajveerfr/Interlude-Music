@@ -8,7 +8,7 @@ package com.metrolist.music.ui.component
 import com.metrolist.music.ui.theme.LocalFrostedUi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import com.metrolist.music.ui.theme.GlassBorderColor
+import com.metrolist.music.ui.theme.MenuGlassBorderColor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -151,6 +151,7 @@ fun BottomSheetMenu(
             MenuBackgroundStyle.BLUR -> Color.Transparent
         },
         contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = Color.Black.copy(alpha = 0.18f),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -168,7 +169,7 @@ fun BottomSheetMenu(
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .then(
                     if (LocalFrostedUi.current) {
-                        Modifier.border(0.75.dp, GlassBorderColor, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        Modifier.border(0.75.dp, MenuGlassBorderColor, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     } else {
                         Modifier
                     },

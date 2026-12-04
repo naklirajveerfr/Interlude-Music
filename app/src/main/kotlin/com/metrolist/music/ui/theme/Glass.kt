@@ -49,6 +49,9 @@ val LocalGlassBlur = staticCompositionLocalOf { 24.dp }
 
 val GlassBorderColor = Color.White.copy(alpha = 0.07f)
 
+/** Stronger glass edge used by the menu sheet and its buttons. */
+val MenuGlassBorderColor = Color.White.copy(alpha = 0.11f)
+
 /**
  * Frosted glass surface: blurs the content behind it, adds a tint and a thin light edge.
  * Must not be used on a node that is a descendant of the haze source itself.

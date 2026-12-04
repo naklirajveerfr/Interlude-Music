@@ -241,7 +241,7 @@ fun MinimalPlayerContent(
                             onClick = onTitleClick,
                             onLongClick = onTitleLongClick,
                         ),
-                    FontWeight.Bold,
+                    FontWeight.SemiBold,
                 )
             }
             // Tagged text instead of links, which would be coloured and underlined.

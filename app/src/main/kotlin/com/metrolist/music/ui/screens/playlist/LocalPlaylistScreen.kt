@@ -5,6 +5,10 @@
 
 package com.metrolist.music.ui.screens.playlist
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.background
+import com.metrolist.music.ui.component.heroTopBarColors
+import com.metrolist.music.ui.component.PlaylistHeroHeader
 import com.metrolist.music.ui.component.GlassTopAppBar
 import android.annotation.SuppressLint
 import android.content.Context
@@ -483,13 +487,12 @@ fun LocalPlaylistScreen(
         }
     }
 
-    val transparentAppBar by remember {
+    val hasHeader = playlist?.let { it.songCount != 0 || it.playlist.remoteSongCount != 0 } == true
+    val transparentAppBar by remember(isSearching, inSelectMode, hasHeader) {
         derivedStateOf {
-            val current = playlist
-            current != null &&
-                current.thumbnails.size == 1 &&
-                !isSearching &&
-                !(current.songCount == 0 && current.playlist.remoteSongCount == 0) &&
+            !isSearching &&
+                !inSelectMode &&
+                hasHeader &&
                 lazyListState.firstVisibleItemIndex == 0 &&
                 lazyListState.firstVisibleItemScrollOffset < 100
         }
@@ -784,7 +787,7 @@ fun LocalPlaylistScreen(
                                 .fillMaxWidth()
                                 .focusRequester(focusRequester),
                     )
-                } else if (showTopBarTitle) {
+                } else if (showTopBarTitle && !transparentAppBar) {
                     Text(playlist?.playlist?.name.orEmpty())
                 }
             },
@@ -868,12 +871,7 @@ fun LocalPlaylistScreen(
                     }
                 }
             },
-            colors =
-                if (transparentAppBar) {
-                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
+            colors = heroTopBarColors(transparentAppBar),
         )
 
         SnackbarHost(
@@ -1042,41 +1040,7 @@ fun LocalPlaylistHeader(
         }
     }
 
-    val windowSize = LocalWindowInfo.current.containerDpSize
-    val isLandscape = windowSize.width > windowSize.height
-    val fullArt = playlist.thumbnails.size == 1 && !isLandscape
-    val density = LocalDensity.current
-    val headerOffset =
-        with(density) {
-            -(WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + AppBarHeight).roundToPx()
-        }
-    val artSpacerHeight =
-        with(density) {
-            ((LocalResources.current.displayMetrics.widthPixels / 1.2f) - 144).toDp()
-        }
-
-    Box(modifier = modifier.fillMaxWidth()) {
-        if (fullArt) {
-            AsyncImage(
-                model = (overrideThumbnail.value ?: playlist.thumbnails[0]).resize(1200, 1200),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = headerOffset) }
-                        .aspectRatio(1f)
-                        .fadingEdge(bottom = 200.dp),
-            )
-        }
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = if (fullArt) 0.dp else 8.dp, bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (showEditNoteDialog) {
+    if (showEditNoteDialog) {
                 ActionPromptDialog(
                     title = stringResource(R.string.edit_playlist_cover),
                     onDismiss = { showEditNoteDialog = false },
@@ -1102,345 +1066,27 @@ fun LocalPlaylistHeader(
                     )
                 }
             }
-            // Playlist Thumbnail(s) - Large centered with shadow
-            Box(
-                modifier =
-                    if (fullArt) {
-                        Modifier.fillMaxWidth().height(artSpacerHeight)
-                    } else {
-                        Modifier.padding(top = 8.dp, bottom = 20.dp)
-                    },
-            ) {
-                when (playlist.thumbnails.size) {
-                    0 -> {
-                        Surface(
-                            modifier =
-                                Modifier
-                                    .size(240.dp)
-                                    .shadow(
-                                        elevation = 16.dp,
-                                        shape = RoundedCornerShape(3.dp),
-                                    ),
-                            shape = RoundedCornerShape(3.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.queue_music),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(80.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
 
-                    1 -> {
-                        if (!fullArt) {
-                            Surface(
-                                modifier =
-                                    Modifier
-                                        .size(240.dp)
-                                        .shadow(
-                                            elevation = 24.dp,
-                                            shape = RoundedCornerShape(3.dp),
-                                            spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                                        ),
-                                shape = RoundedCornerShape(3.dp),
-                            ) {
-                                AsyncImage(
-                                    model = (overrideThumbnail.value ?: playlist.thumbnails[0]).resize(1200, 1200),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                        }
-                        if (editable) {
-                            OverlayEditButton(
-                                visible = true,
-                                alignment = Alignment.BottomEnd,
-                                onClick = {
-                                    if (isCustomThumbnail) {
-                                        menuState.show(
-                                            {
-                                                CustomThumbnailMenu(
-                                                    onEdit = {
-                                                        pickLauncher.launch(
-                                                            PickVisualMediaRequest(
-                                                                mediaType = ActivityResultContracts.PickVisualMedia.ImageOnly,
-                                                            ),
-                                                        )
-                                                    },
-                                                    onRemove = {
-                                                        when {
-                                                            playlist.playlist.browseId == null -> {
-                                                                overrideThumbnail.value = null
-                                                                database.query {
-                                                                    update(playlist.playlist.copy(thumbnailUrl = null))
-                                                                }
-                                                            }
-
-                                                            else -> {
-                                                                scope.launch(Dispatchers.IO) {
-                                                                    YouTube.removeThumbnailPlaylist(playlist.playlist.browseId).onSuccess { newThumbnailUrl ->
-                                                                        overrideThumbnail.value = newThumbnailUrl
-                                                                        database.query {
-                                                                            update(playlist.playlist.copy(thumbnailUrl = newThumbnailUrl))
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                        isCustomThumbnail = false
-                                                    },
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                            },
-                                        )
-                                    } else {
-                                        showEditNoteDialog = true
-                                    }
-                                },
-                            )
-                        }
-                    }
-
-                    else -> {
-                        Surface(
-                            modifier =
-                                Modifier
-                                    .size(240.dp)
-                                    .shadow(
-                                        elevation = 24.dp,
-                                        shape = RoundedCornerShape(3.dp),
-                                        spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                                    ),
-                            shape = RoundedCornerShape(3.dp),
-                        ) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                listOf(
-                                    Alignment.TopStart,
-                                    Alignment.TopEnd,
-                                    Alignment.BottomStart,
-                                    Alignment.BottomEnd,
-                                ).fastForEachIndexed { index, alignment ->
-                                    AsyncImage(
-                                        model = playlist.thumbnails.getOrNull(index),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier =
-                                            Modifier
-                                                .align(alignment)
-                                                .size(120.dp),
-                                    )
-                                }
-                            }
-                        }
-                        if (editable) {
-                            OverlayEditButton(
-                                visible = true,
-                                alignment = Alignment.BottomEnd,
-                                onClick = {
-                                    if (isCustomThumbnail) {
-                                        menuState.show(
-                                            {
-                                                CustomThumbnailMenu(
-                                                    onEdit = {
-                                                        pickLauncher.launch(
-                                                            PickVisualMediaRequest(
-                                                                mediaType = ActivityResultContracts.PickVisualMedia.ImageOnly,
-                                                            ),
-                                                        )
-                                                    },
-                                                    onRemove = {
-                                                        when {
-                                                            playlist.playlist.browseId == null -> {
-                                                                overrideThumbnail.value = null
-                                                                database.query {
-                                                                    update(playlist.playlist.copy(thumbnailUrl = null))
-                                                                }
-                                                            }
-
-                                                            else -> {
-                                                                scope.launch(Dispatchers.IO) {
-                                                                    YouTube.removeThumbnailPlaylist(playlist.playlist.browseId).onSuccess { newThumbnailUrl ->
-                                                                        overrideThumbnail.value = newThumbnailUrl
-                                                                        database.query {
-                                                                            update(playlist.playlist.copy(thumbnailUrl = newThumbnailUrl))
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                        isCustomThumbnail = false
-                                                    },
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                            },
-                                        )
-                                    } else {
-                                        showEditNoteDialog = true
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Playlist Name
-            Text(
-                text = playlist.playlist.name,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 32.dp),
+    PlaylistHeroHeader(
+        name = playlist.playlist.name,
+        onPlay = {
+            playerConnection.playQueue(
+                ListQueue(
+                    title = playlist.playlist.name,
+                    items = songs.map { it.song.toMediaItem() },
+                ),
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Metadata - Song Count • Duration
-            val songCount =
-                if (playlist.songCount == 0 && playlist.playlist.remoteSongCount != null) {
-                    playlist.playlist.remoteSongCount
-                } else {
-                    playlist.songCount
-                }
-            val nSongs = pluralStringResource(R.plurals.n_song, songCount, songCount)
-            val durationText = if (playlistLength > 0) makeTimeString(playlistLength * 1000L) else null
-            val metadataString = buildString {
-                append(nSongs)
-                if (durationText != null) {
-                    append(" ")
-                    append(durationText)
-                }
-            }
-            Text(
-                text = metadataString,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+        },
+        onShuffle = {
+            playerConnection.playQueue(
+                ListQueue(
+                    title = playlist.playlist.name,
+                    items = songs.shuffled().map { it.song.toMediaItem() },
+                ),
             )
-
-            val onlineAuthor = onlinePlaylist?.author
-            if (onlineAuthor != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier =
-                        Modifier.combinedClickable(
-                            onClick = {
-                                if (onlineAuthor.id != null) {
-                                    navController.navigate("artist/${onlineAuthor.id}")
-                                }
-                            },
-                        ),
-                ) {
-                    if (onlinePlaylist.authorAvatarUrl != null) {
-                        AsyncImage(
-                            model = onlinePlaylist.authorAvatarUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier =
-                                Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape),
-                        )
-                    }
-                    Text(
-                        text = onlineAuthor.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-
-            val description = onlinePlaylist?.description
-            if (!description.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-
-                ExpandableText(
-                    text = description,
-                    modifier = Modifier.padding(horizontal = 32.dp),
-                    collapsedMaxLines = 3,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Action Buttons Row
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Shuffle Button - Smaller secondary button
-                Surface(
-                    onClick = {
-                        playerConnection.playQueue(
-                            ListQueue(
-                                title = playlist.playlist.name,
-                                items = songs.shuffled().map { it.song.toMediaItem() },
-                            ),
-                        )
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.shuffle),
-                            contentDescription = stringResource(R.string.shuffle),
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-
-                // Play Button - Larger primary circular button
-                Surface(
-                    onClick = {
-                        playerConnection.playQueue(
-                            ListQueue(
-                                title = playlist.playlist.name,
-                                items = songs.map { it.song.toMediaItem() },
-                            ),
-                        )
-                    },
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = CircleShape,
-                    modifier = Modifier.size(72.dp),
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.play),
-                            contentDescription = stringResource(R.string.play),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(32.dp),
-                        )
-                    }
-                }
-
-                // Menu Button - Smaller secondary button
-                Surface(
-                    onClick = {
-                        menuState.show {
+        },
+        onMore = {
+            menuState.show {
                             LocalPlaylistMenu(
                                 playlist = playlist,
                                 songs = songs,
@@ -1491,20 +1137,162 @@ fun LocalPlaylistHeader(
                                 onDismiss = { menuState.dismiss() },
                             )
                         }
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.size(48.dp),
+        },
+        modifier = modifier,
+        artworkOverlay = {
+            if (editable) {
+                            OverlayEditButton(
+                                visible = true,
+                                alignment = Alignment.BottomEnd,
+                                onClick = {
+                                    if (isCustomThumbnail) {
+                                        menuState.show(
+                                            {
+                                                CustomThumbnailMenu(
+                                                    onEdit = {
+                                                        pickLauncher.launch(
+                                                            PickVisualMediaRequest(
+                                                                mediaType = ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                                            ),
+                                                        )
+                                                    },
+                                                    onRemove = {
+                                                        when {
+                                                            playlist.playlist.browseId == null -> {
+                                                                overrideThumbnail.value = null
+                                                                database.query {
+                                                                    update(playlist.playlist.copy(thumbnailUrl = null))
+                                                                }
+                                                            }
+
+                                                            else -> {
+                                                                scope.launch(Dispatchers.IO) {
+                                                                    YouTube.removeThumbnailPlaylist(playlist.playlist.browseId).onSuccess { newThumbnailUrl ->
+                                                                        overrideThumbnail.value = newThumbnailUrl
+                                                                        database.query {
+                                                                            update(playlist.playlist.copy(thumbnailUrl = newThumbnailUrl))
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                        isCustomThumbnail = false
+                                                    },
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                            },
+                                        )
+                                    } else {
+                                        showEditNoteDialog = true
+                                    }
+                                },
+                            )
+                        }
+        },
+        details = {
+            // Metadata - Song Count • Duration
+            val songCount =
+                if (playlist.songCount == 0 && playlist.playlist.remoteSongCount != null) {
+                    playlist.playlist.remoteSongCount
+                } else {
+                    playlist.songCount
+                }
+            val nSongs = pluralStringResource(R.plurals.n_song, songCount, songCount)
+            val durationText = if (playlistLength > 0) makeTimeString(playlistLength * 1000L) else null
+            val metadataString = buildString {
+                append(nSongs)
+                if (durationText != null) {
+                    append(" ")
+                    append(durationText)
+                }
+            }
+            Text(
+                text = metadataString,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            )
+
+            val onlineAuthor = onlinePlaylist?.author
+            if (onlineAuthor != null) {
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier =
+                        Modifier.combinedClickable(
+                            onClick = {
+                                if (onlineAuthor.id != null) {
+                                    navController.navigate("artist/${onlineAuthor.id}")
+                                }
+                            },
+                        ),
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.more_vert),
+                    if (onlinePlaylist.authorAvatarUrl != null) {
+                        AsyncImage(
+                            model = onlinePlaylist.authorAvatarUrl,
                             contentDescription = null,
-                            modifier = Modifier.size(24.dp),
+                            contentScale = ContentScale.Crop,
+                            modifier =
+                                Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape),
                         )
+                    }
+                    Text(
+                        text = onlineAuthor.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            val description = onlinePlaylist?.description
+            if (!description.isNullOrBlank()) {
+
+                ExpandableText(
+                    text = description,
+                    collapsedMaxLines = 3,
+                )
+            }
+        },
+    ) {
+        when (playlist.thumbnails.size) {
+            0 -> {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.queue_music),
+                        contentDescription = null,
+                        modifier = Modifier.size(96.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            1 -> {
+                AsyncImage(
+                    model = (overrideThumbnail.value ?: playlist.thumbnails[0]).resize(1200, 1200),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            else -> {
+                Column(Modifier.fillMaxSize()) {
+                    repeat(2) { row ->
+                        Row(Modifier.weight(1f)) {
+                            repeat(2) { column ->
+                                AsyncImage(
+                                    model = playlist.thumbnails.getOrNull(row * 2 + column)?.resize(600, 600),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                )
+                            }
+                        }
                     }
                 }
             }
