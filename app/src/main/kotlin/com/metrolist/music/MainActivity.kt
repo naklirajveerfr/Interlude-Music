@@ -1148,18 +1148,12 @@ class MainActivity : FragmentActivity() {
                                     Box(Modifier.matchParentSize().fadingGlass(fadeTowardsBottom = true, tintAlpha = 0.45f))
                                     TopAppBar(
                                         title = {
-                                            if (currentTitleRes == R.string.home) {
+                                            if (currentTitleRes == R.string.home || currentTitleRes == R.string.filter_library) {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.home_logo),
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(42.dp),
-                                                    )
-                                                    Spacer(Modifier.width(2.dp))
                                                     Text(
                                                         text = stringResource(R.string.interlude_title).uppercase(),
                                                         fontFamily = bbh_bartle,
-                                                        fontSize = 13.sp,
+                                                        fontSize = 16.sp,
                                                         maxLines = 1,
                                                     )
                                                 }
