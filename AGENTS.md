@@ -1,34 +1,33 @@
-# Working with Metrolist as an AI agent
+# Working on Interlude Music as an AI agent
 
-Metrolist is a 3rd party YouTube Music client written in Kotlin. It follows material 3 design guidelines closely.
+Interlude Music is a third-party YouTube Music client for Android, written in Kotlin and based on Metrolist. It follows Material 3 design guidelines.
 
-## Rules for working on the project
+## Project rules
 
-1. Always pull the latest changes from `main` before starting your work to minimize merge conflicts.
-2. Commit names should be clear and follow the format: `type(scope): short description`. For example: `feat(ui): add dark mode support`. Including the scope is optional.
-3. All string edits should be made to the `Metrolist/app/src/main/res/values/metrolist_strings.xml` file, NOT `Metrolist/app/src/main/res/values/strings.xml`. Do not touch other `strings.xml` or `metrolist_strings.xml` files in the project. ONLY edit the default (English) `metrolist_strings.xml` file, DO NOT EDIT OTHER LANGUAGES.
-4. You are to follow best practices for Kotlin and Android development.
-5. DO NOT EDIT THE APP'S DATABASE SCHEMA UNLESS ABSOLUTELY NECESSARY.
+1. Pull the latest `main` before starting work.
+2. Commit messages follow `type(scope): short description`, for example `feat(ui): add dark mode support`. The scope is optional.
+3. Make string edits only in `app/src/main/res/values/metrolist_strings.xml` (English). Don't edit `strings.xml` or other languages.
+4. Follow Kotlin and Android best practices.
+5. Don't change the database schema unless absolutely necessary.
+6. Keep changes small and targeted. Preserve the existing structure and naming.
 
-## AI-only guidelines
+## AI-only rules
 
-1. You are strictly prohibited from making ANY changes to the readme/markdown files, including this one. This is to ensure that the documentation remains accurate and consistent for all contributors. This doesn't apply if you verify the changes with a human contributor.
-2. Unless explicitly requested, you are not allowed to commit, push, or merge any changes to any branch. If you are explicitly requested and authorized to commit/push/merge, you have the right to do so; the responsibility then lies with the author who requested it.
-   - You should absolutely NOT use any commands that would modify the git history, do force pushes (except for rebases on your own branch), or delete branches without explicit instructions from a human.
-3. Comments should be added only for complex logic or non-obvious code. Avoid redundant comments that simply restate what the code does.
-4. Prioritize performance, battery efficiency, and maintainability in all code contributions. Always consider the impact of your changes on the overall user experience and app performance.
-5. If you have any doubts ask a human contributor. Never make assumptions about the requirements or implementation details without clarification.
-6. If you do not test your changes using the instructions in the next section, you will be faced with reprimands from human contributors and may be asked to redo your work. Always ensure that you test your changes thoroughly before asking for a final review.
-7. You are absolutely **not allowed to bump the version** of the app in ANY way. Version bumps are only done by the core development team after manual review.
-8. If not found, install and use the ponytail skill from this url - https://github.com/DietrichGebert/ponytail/raw/refs/heads/main/skills/ponytail/SKILL.md - this is needed to keep work minimal and clean.
+1. Don't edit README or other Markdown files, including this one, without approval.
+2. Never commit, push or merge. Deliver changes as patch files for `git apply`; the maintainer commits them.
+3. Never rewrite history, force push or delete branches.
+4. Comment only complex or non-obvious code.
+5. Consider performance, battery use and maintainability.
+6. Ask when requirements are unclear.
+7. Don't bump the app version.
 
-## Building and testing your changes
+## Building and testing
 
-1. After making changes to the code, you should build the app to ensure that there are no compilation errors. Use the following command from the root directory of the project:
+1. From the repo root, run:
 
-```bash
-./gradlew :app:assembleFossDebug
-```
+   ```bash
+   ./gradlew :app:assembleFossDebug
+   ```
 
-2. If the build is not successful, review the error messages, fix the issues in your code, and try building again.
-3. Once the build is successful, you can test your changes on an emulator or a physical device. Install the generated APK located at `app/build/outputs/apk/universalFoss/debug/app-universal-foss-debug.apk` and ask a human for help testing the specific features you worked on.
+2. Fix any build errors and build again.
+3. Test the APK at `app/build/outputs/apk/universalFoss/debug/app-universal-foss-debug.apk` on a device or emulator. If you couldn't build or test, say so.
