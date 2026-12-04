@@ -5,8 +5,11 @@
 
 package com.metrolist.music
 
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.Image
 import androidx.compose.ui.unit.sp
-import com.metrolist.music.ui.theme.bbh_bartle
 import com.metrolist.music.ui.theme.LocalGlassBlur
 import com.metrolist.music.ui.theme.LocalFrostedUi
 import com.metrolist.music.constants.DefaultOpaqueMenuBlurLevel
@@ -1150,11 +1153,13 @@ class MainActivity : FragmentActivity() {
                                         title = {
                                             if (currentTitleRes == R.string.home || currentTitleRes == R.string.filter_library) {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(
-                                                        text = stringResource(R.string.interlude_title).uppercase(),
-                                                        fontFamily = bbh_bartle,
-                                                        fontSize = 16.sp,
-                                                        maxLines = 1,
+                                                    Image(
+                                                        painter = painterResource(R.drawable.interlude_wordmark),
+                                                        contentDescription = stringResource(R.string.interlude_title),
+                                                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
+                                                        contentScale = ContentScale.Fit,
+                                                        alignment = Alignment.CenterStart,
+                                                        modifier = Modifier.widthIn(max = 190.dp).height(12.dp),
                                                     )
                                                 }
                                             } else {
