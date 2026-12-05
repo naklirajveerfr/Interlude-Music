@@ -263,14 +263,14 @@ fun FullArtPlayerContent(
                     val click = if (lyricsOn) onFullScreen else onFavorite
                     when (buttonShape) {
                         PlayerButtonShape.APPLE -> BareButton(res, appleTint(textColor, appleButtonColor), 26.dp, 44.dp, click)
-                        PlayerButtonShape.PILL -> BareButton(res, textColor, 26.dp, 44.dp, click)
-                        PlayerButtonShape.ROUND, PlayerButtonShape.MODERN -> FilledSmall(res, buttonColor, iconColor, click)
+                        PlayerButtonShape.PILL, PlayerButtonShape.MODERN -> BareButton(res, textColor, 26.dp, 44.dp, click)
+                        PlayerButtonShape.ROUND -> FilledSmall(res, buttonColor, iconColor, click)
                     }
                 }
                 when (buttonShape) {
                     PlayerButtonShape.APPLE -> BareButton(R.drawable.more_horiz, appleTint(textColor, appleButtonColor), 26.dp, 44.dp, onMore)
-                    PlayerButtonShape.PILL -> BareButton(R.drawable.more_horiz, textColor, 26.dp, 44.dp, onMore)
-                    PlayerButtonShape.ROUND, PlayerButtonShape.MODERN -> {
+                    PlayerButtonShape.PILL, PlayerButtonShape.MODERN -> BareButton(R.drawable.more_horiz, textColor, 26.dp, 44.dp, onMore)
+                    PlayerButtonShape.ROUND -> {
                         Spacer(Modifier.width(8.dp))
                         FilledSmall(R.drawable.more_horiz, buttonColor, iconColor, onMore)
                     }
@@ -352,6 +352,7 @@ fun FullArtPlayerContent(
                         onNext = onNext,
                         modifier = Modifier.padding(vertical = 8.dp),
                         nextModifier = Modifier.smoothSkipOnHold(),
+                        extras = ModernExtraButtons(shuffleOn, repeatMode, textColor, onShuffle, onRepeat),
                     )
 
                 PlayerButtonShape.ROUND -> Row(

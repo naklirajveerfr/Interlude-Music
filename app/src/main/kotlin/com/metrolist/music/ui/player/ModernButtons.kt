@@ -27,7 +27,16 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
 import com.metrolist.music.R
+
+class ModernExtraButtons(
+    val shuffleOn: Boolean,
+    val repeatMode: Int,
+    val tint: Color,
+    val onShuffle: () -> Unit,
+    val onRepeat: () -> Unit,
+)
 
 /**
  * The "Modern" player button shape: a large round play button between two soft square skip buttons.
@@ -49,12 +58,20 @@ fun ModernTransportButtons(
     nextEnabled: Boolean = true,
     playModifier: Modifier = Modifier,
     nextModifier: Modifier = Modifier,
+    // Shuffle and repeat sit at the two ends when this is given.
+    extras: ModernExtraButtons? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+        horizontalArrangement =
+            if (extras == null) Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (extras != null) {
+            ModernButton(40.dp, CircleShape, Color.Transparent, true, extras.onShuffle) {
+                ModernIcon(R.drawable.minimal_shuffle, 20.dp, 20.dp, extras.tint.copy(alpha = if (extras.shuffleOn) 1f else 0.45f))
+            }
+        }
         ModernButton(60.dp, RoundedCornerShape(17.dp), sideColor, previousEnabled, onPrevious) {
             ModernIcon(R.drawable.minimal_rewind, 23.dp, 13.dp, sideIconColor)
         }
@@ -69,6 +86,16 @@ fun ModernTransportButtons(
         }
         ModernButton(60.dp, RoundedCornerShape(17.dp), sideColor, nextEnabled, onNext, nextModifier) {
             ModernIcon(R.drawable.minimal_forward, 23.dp, 13.dp, sideIconColor)
+        }
+        if (extras != null) {
+            ModernButton(40.dp, CircleShape, Color.Transparent, true, extras.onRepeat) {
+                ModernIcon(
+                    if (extras.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.minimal_repeat_one else R.drawable.minimal_repeat,
+                    20.dp,
+                    22.dp,
+                    extras.tint.copy(alpha = if (extras.repeatMode == Player.REPEAT_MODE_OFF) 0.45f else 1f),
+                )
+            }
         }
     }
 }
