@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +100,7 @@ private const val STEP_ANIM_MS = 350
 private const val PLAYER_STYLE_DEFAULT_IMAGE = "onboarding_player_default"
 private const val PLAYER_STYLE_FULLART_IMAGE = "onboarding_player_fullart"
 private const val PLAYER_STYLE_IMMERSIVE_IMAGE = "onboarding_player_immersive"
+private const val PLAYER_STYLE_MINIMAL_IMAGE = "onboarding_player_minimal"
 
 @Composable
 fun CustomiseStage(
@@ -218,31 +220,25 @@ private fun PlayerStyleStep() {
     val (playerStyle, onPlayerStyleChange) = rememberEnumPreference(PlayerStyleKey, PlayerStyle.DEFAULT)
 
     StepTitle(stringResource(R.string.onboarding_player_style_title))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PlayerStyleCard(
-            imageName = PLAYER_STYLE_DEFAULT_IMAGE,
-            label = stringResource(R.string.onboarding_player_style_default),
-            selected = playerStyle == PlayerStyle.DEFAULT,
-            onClick = { onPlayerStyleChange(PlayerStyle.DEFAULT) },
-            modifier = Modifier.weight(1f),
-        )
-        PlayerStyleCard(
-            imageName = PLAYER_STYLE_FULLART_IMAGE,
-            label = stringResource(R.string.onboarding_player_style_fullart),
-            selected = playerStyle == PlayerStyle.FULLART,
-            onClick = { onPlayerStyleChange(PlayerStyle.FULLART) },
-            modifier = Modifier.weight(1f),
-        )
-        PlayerStyleCard(
-            imageName = PLAYER_STYLE_IMMERSIVE_IMAGE,
-            label = stringResource(R.string.onboarding_player_style_immersive),
-            selected = playerStyle == PlayerStyle.SPOTIFY,
-            onClick = { onPlayerStyleChange(PlayerStyle.SPOTIFY) },
-            modifier = Modifier.weight(1f),
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(
+            Triple(PlayerStyle.DEFAULT, PLAYER_STYLE_DEFAULT_IMAGE, R.string.onboarding_player_style_default),
+            Triple(PlayerStyle.FULLART, PLAYER_STYLE_FULLART_IMAGE, R.string.onboarding_player_style_fullart),
+            Triple(PlayerStyle.SPOTIFY, PLAYER_STYLE_IMMERSIVE_IMAGE, R.string.onboarding_player_style_immersive),
+            Triple(PlayerStyle.MINIMAL, PLAYER_STYLE_MINIMAL_IMAGE, R.string.onboarding_player_style_minimal),
+        ).chunked(2).forEach { rowStyles ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                rowStyles.forEach { (style, imageName, labelRes) ->
+                    PlayerStyleCard(
+                        imageName = imageName,
+                        label = stringResource(labelRes),
+                        selected = playerStyle == style,
+                        onClick = { onPlayerStyleChange(style) },
+                        modifier = Modifier.width(116.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

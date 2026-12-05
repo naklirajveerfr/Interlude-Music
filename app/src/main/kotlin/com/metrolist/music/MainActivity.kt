@@ -1159,7 +1159,7 @@ class MainActivity : FragmentActivity() {
                                                         colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
                                                         contentScale = ContentScale.Fit,
                                                         alignment = Alignment.CenterStart,
-                                                        modifier = Modifier.widthIn(max = 190.dp).height(12.dp),
+                                                        modifier = Modifier.widthIn(max = 240.dp).height(13.dp),
                                                     )
                                                 }
                                             } else {
@@ -1171,28 +1171,28 @@ class MainActivity : FragmentActivity() {
                                         },
                                         actions = {
                                             if (showHistoryButton) {
-                                                IconButton(onClick = { navController.navigate("history") }) {
+                                                IconButton(onClick = { navController.navigate("history") }, modifier = Modifier.size(40.dp)) {
                                                     Icon(
                                                         painter = painterResource(R.drawable.history),
                                                         contentDescription = stringResource(R.string.history),
                                                     )
                                                 }
                                             }
-                                            IconButton(onClick = { navController.navigate("stats") }) {
+                                            IconButton(onClick = { navController.navigate("stats") }, modifier = Modifier.size(40.dp)) {
                                                 Icon(
                                                     painter = painterResource(R.drawable.stats),
                                                     contentDescription = stringResource(R.string.stats),
                                                 )
                                             }
                                             if (listenTogetherInTopBar) {
-                                                IconButton(onClick = { navController.navigate("listen_together_from_topbar") }) {
+                                                IconButton(onClick = { navController.navigate("listen_together_from_topbar") }, modifier = Modifier.size(40.dp)) {
                                                     Icon(
                                                         painter = painterResource(R.drawable.group_outlined),
                                                         contentDescription = stringResource(R.string.together),
                                                     )
                                                 }
                                             }
-                                            IconButton(onClick = { navController.navigate("settings") }) {
+                                            IconButton(onClick = { navController.navigate("settings") }, modifier = Modifier.size(40.dp)) {
                                                 BadgedBox(badge = {
                                                     if (latestVersionName != BuildConfig.BASE_VERSION_NAME) {
                                                         Badge()
