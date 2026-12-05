@@ -268,14 +268,20 @@ fun Thumbnail(
     val currentItem by remember { derivedStateOf { thumbnailLazyGridState.firstVisibleItemIndex } }
     val itemScrollOffset by remember { derivedStateOf { thumbnailLazyGridState.firstVisibleItemScrollOffset } }
 
-    // Every song change fades the old cover into the new one instead of sliding.
+    // A song change fades the old cover into the new one, unless a swipe already slid the new one in.
     // The old cover is worked out during composition so it is already on screen in the first
     // frame of the new song, instead of the new cover flashing first.
     val coverId = mediaMetadata?.id
-    val coverRef = remember { object { var last: String? = mediaMetadata?.thumbnailUrl } }
+    val coverRef = remember {
+        object {
+            var last: String? = mediaMetadata?.thumbnailUrl
+            var swipedTo: String? = null
+        }
+    }
     val fadeFromCover = remember(coverId) {
         val oldCover = coverRef.last
-        if (oldCover != null && oldCover != mediaMetadata?.thumbnailUrl) oldCover else null
+        val swiped = coverId != null && coverId == coverRef.swipedTo
+        if (!swiped && oldCover != null && oldCover != mediaMetadata?.thumbnailUrl) oldCover else null
     }
     val coverFadeAlpha = remember(coverId) { Animatable(if (fadeFromCover != null) 1f else 0f) }
     var coverFadeDone by remember(coverId) { mutableStateOf(false) }
@@ -285,8 +291,10 @@ fun Thumbnail(
         if (!thumbnailLazyGridState.isScrollInProgress || !swipeThumbnail || itemScrollOffset != 0 || currentMediaIndex < 0) return@LaunchedEffect
 
         if (currentItem > currentMediaIndex && canSkipNext) {
+            coverRef.swipedTo = mediaItems.getOrNull(currentItem)?.mediaId
             playerConnection.player.seekToNext()
         } else if (currentItem < currentMediaIndex && canSkipPrevious) {
+            coverRef.swipedTo = mediaItems.getOrNull(currentItem)?.mediaId
             playerConnection.player.seekToPreviousMediaItem()
         }
     }
@@ -305,6 +313,7 @@ fun Thumbnail(
 
     LaunchedEffect(coverId) {
         coverRef.last = mediaMetadata?.thumbnailUrl
+        coverRef.swipedTo = null
         if (fadeFromCover != null) {
             coverFadeAlpha.animateTo(0f, tween(500))
             coverFadeDone = true
