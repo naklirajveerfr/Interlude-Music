@@ -299,7 +299,7 @@ fun ThemeControls(
     onSelectedThemeColorChange: (Color) -> Unit
 ) {
     val (dynamicTheme, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, defaultValue = true)
-    val (forceDynamicColor, onForceDynamicColorChange) = rememberPreference(ForceDynamicColorKey, defaultValue = false)
+    val (forceDynamicColor, onForceDynamicColorChange) = rememberPreference(ForceDynamicColorKey, defaultValue = true)
 
     Card(
         modifier = Modifier

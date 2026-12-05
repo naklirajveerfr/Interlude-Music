@@ -120,6 +120,10 @@ internal fun buildSpeedDialItems(
         .distinctBy { it.id }
         .take(limit)
 
+/** Home feed results don't always carry a video type, but only videos use YouTube frame thumbnails. */
+private fun YTItem.isVideoForSpeedDial() =
+    this is SongItem && (isVideoSong || thumbnail.contains("i.ytimg.com"))
+
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     @ApplicationContext val context: Context,
@@ -188,7 +192,7 @@ class HomeViewModel @Inject constructor(
                     keepListening.orEmpty().mapNotNull { item ->
                         when (item) {
                             is Song ->
-                                SongItem(
+                                if (item.song.isVideo) null else SongItem(
                                     id = item.id,
                                     title = item.title,
                                     artists = item.artists.map { Artist(name = it.name, id = it.id) },
@@ -218,7 +222,7 @@ class HomeViewModel @Inject constructor(
                         }
                     }.filterNot { it.id in excluded },
                 quickPicks =
-                    quick.orEmpty().map { song ->
+                    quick.orEmpty().filterNot { it.song.isVideo }.map { song ->
                         SongItem(
                             id = song.id,
                             title = song.title,
@@ -229,7 +233,11 @@ class HomeViewModel @Inject constructor(
                 artistPicks = picks.filterNot { it.id in excluded },
                 home = home?.sections.orEmpty().flatMap { it.items }.filterNot { it.id in excluded },
                 limit = Int.MAX_VALUE,
-            )
+            ).let { items ->
+                // Videos stay off Speed Dial, except ones the user pinned there.
+                val pinnedIds = pinned.map { it.id }.toSet()
+                items.filter { it.id in pinnedIds || !it.isVideoForSpeedDial() }
+            }
         }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private data class ListSources(

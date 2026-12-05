@@ -167,7 +167,7 @@ fun AppearanceSettings(
     val (forceDynamicColor, onForceDynamicColorChange) =
         rememberPreference(
             ForceDynamicColorKey,
-            defaultValue = false,
+            defaultValue = true,
         )
 
     val (enableHighRefreshRate, onEnableHighRefreshRateChange) =

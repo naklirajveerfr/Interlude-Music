@@ -623,7 +623,7 @@ class MainActivity : FragmentActivity() {
         }
 
         val enableDynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = true)
-        val forceDynamicColor by rememberPreference(ForceDynamicColorKey, defaultValue = false)
+        val forceDynamicColor by rememberPreference(ForceDynamicColorKey, defaultValue = true)
         val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
 
         LaunchedEffect(enableHighRefreshRate) {
