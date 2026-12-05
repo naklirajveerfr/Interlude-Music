@@ -23,6 +23,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -84,6 +85,7 @@ import com.metrolist.music.R
 import com.metrolist.music.constants.CropAlbumArtKey
 import com.metrolist.music.constants.HidePlayerThumbnailKey
 import com.metrolist.music.constants.IconRoundednessKey
+import com.metrolist.music.constants.PlayerButtonShape
 import com.metrolist.music.models.MediaMetadata
 import com.metrolist.music.utils.makeTimeString
 import com.metrolist.music.utils.rememberPreference
@@ -101,8 +103,8 @@ private const val LYRICS_TRANSITION_MS = 300
 private const val ARTIST_TAG = "artist"
 
 /**
- * The Minimal player style. It has its own fixed buttons and seek bar, so the button shape and slider style
- * settings do not apply to it.
+ * The Minimal player style. The Modern button shape and the wavy slider style are its own designs, the other
+ * choices of those two settings swap in their own look.
  *
  * @param artwork draws the cover carousel, given its side padding and corner radius.
  */
@@ -148,6 +150,13 @@ fun MinimalPlayerContent(
     queueProgress: () -> Float,
     modifier: Modifier = Modifier,
     playModifier: Modifier = Modifier,
+    buttonShape: PlayerButtonShape = PlayerButtonShape.MODERN,
+    playColor: Color = textColor,
+    playIconColor: Color = Color.Black,
+    sideColor: Color = textColor.copy(alpha = 0.1f),
+    sideIconColor: Color = textColor,
+    appleColor: Color = textColor,
+    seekBar: (@Composable () -> Unit)? = null,
 ) {
     val iconRoundness by rememberPreference(IconRoundednessKey, defaultValue = 8f)
     val hideThumbnail by rememberPreference(HidePlayerThumbnailKey, false)
@@ -307,17 +316,23 @@ fun MinimalPlayerContent(
                 }
             }
 
-            MinimalSeekBar(
-                position = position,
-                duration = duration,
-                isPlaying = isPlaying,
-                enabled = controlsEnabled,
-                color = textColor,
-                unit = unit,
-                onSeekChange = onSeekChange,
-                onSeekFinished = onSeekFinished,
-                modifier = place(543.5f, 1801f + drop, 879f, 100f),
-            )
+            if (seekBar == null) {
+                MinimalSeekBar(
+                    position = position,
+                    duration = duration,
+                    isPlaying = isPlaying,
+                    enabled = controlsEnabled,
+                    color = textColor,
+                    unit = unit,
+                    onSeekChange = onSeekChange,
+                    onSeekFinished = onSeekFinished,
+                    modifier = place(543.5f, 1801f + drop, 879f, 100f),
+                )
+            } else {
+                Box(place(543.5f, 1801f + drop, 879f, 140f), contentAlignment = Alignment.Center) {
+                    seekBar()
+                }
+            }
             Box(place(191f, 1889f + drop, 200f, 44f), contentAlignment = Alignment.CenterStart) {
                 MinimalText(makeTimeString(position), 29f, unit, textColor)
             }
@@ -329,39 +344,106 @@ fun MinimalPlayerContent(
                 MinimalButton(place(178.5f, 2023f, 110f, 110f), onShuffle, enabled = controlsEnabled) {
                     MinimalIcon(R.drawable.minimal_shuffle, 37f, 37f, unit, textColor.copy(alpha = if (shuffleOn) 1f else 0.45f), R.string.shuffle)
                 }
-                MinimalButton(
-                    place(340.5f, 2023f, 129f, 129f).alpha(if (canSkipPrevious && controlsEnabled) 1f else 0.4f),
-                    onPrevious,
-                    enabled = canSkipPrevious && controlsEnabled,
-                    shape = RoundedCornerShape(unit * 36f),
-                    color = textColor.copy(alpha = 0.1f),
-                ) {
-                    MinimalIcon(R.drawable.minimal_rewind, 49f, 28f, unit, textColor.copy(alpha = 0.93f))
-                }
-                MinimalButton(
-                    place(540f, 2023f, 173f, 173f).then(playModifier),
-                    onPlayPause,
-                    color = textColor,
-                ) {
-                    val iconColor = if (textColor.luminance() > 0.5f) Color.Black else Color.White
-                    when (playIcon) {
-                        R.drawable.minimal_pause -> MinimalIcon(playIcon, 43f, 48f, unit, iconColor, R.string.pause)
-                        // A triangle centred by its bounds looks left of centre, so it sits a little to the right.
-                        R.drawable.minimal_play ->
-                            MinimalIcon(playIcon, 40f, 48f, unit, iconColor, R.string.play, Modifier.offset(x = unit * 4f))
-                        else -> MinimalIcon(playIcon, 64f, 64f, unit, iconColor)
+                if (buttonShape == PlayerButtonShape.MODERN) {
+                    MinimalButton(
+                        place(340.5f, 2023f, 129f, 129f).alpha(if (canSkipPrevious && controlsEnabled) 1f else 0.4f),
+                        onPrevious,
+                        enabled = canSkipPrevious && controlsEnabled,
+                        shape = RoundedCornerShape(unit * 36f),
+                        color = textColor.copy(alpha = 0.1f),
+                    ) {
+                        MinimalIcon(R.drawable.minimal_rewind, 49f, 28f, unit, textColor.copy(alpha = 0.93f))
                     }
-                }
-                MinimalButton(
-                    place(739.5f, 2023f, 129f, 129f)
-                        .alpha(if (canSkipNext && controlsEnabled) 1f else 0.4f)
-                        .smoothSkipOnHold(),
-                    onNext,
-                    enabled = canSkipNext && controlsEnabled,
-                    shape = RoundedCornerShape(unit * 36f),
-                    color = textColor.copy(alpha = 0.1f),
-                ) {
-                    MinimalIcon(R.drawable.minimal_forward, 49f, 28f, unit, textColor.copy(alpha = 0.93f))
+                    MinimalButton(
+                        place(540f, 2023f, 173f, 173f).then(playModifier),
+                        onPlayPause,
+                        color = textColor,
+                    ) {
+                        val iconColor = if (textColor.luminance() > 0.5f) Color.Black else Color.White
+                        when (playIcon) {
+                            R.drawable.minimal_pause -> MinimalIcon(playIcon, 43f, 48f, unit, iconColor, R.string.pause)
+                            // A triangle centred by its bounds looks left of centre, so it sits a little to the right.
+                            R.drawable.minimal_play ->
+                                MinimalIcon(playIcon, 40f, 48f, unit, iconColor, R.string.play, Modifier.offset(x = unit * 4f))
+                            else -> MinimalIcon(playIcon, 64f, 64f, unit, iconColor)
+                        }
+                    }
+                    MinimalButton(
+                        place(739.5f, 2023f, 129f, 129f)
+                            .alpha(if (canSkipNext && controlsEnabled) 1f else 0.4f)
+                            .smoothSkipOnHold(),
+                        onNext,
+                        enabled = canSkipNext && controlsEnabled,
+                        shape = RoundedCornerShape(unit * 36f),
+                        color = textColor.copy(alpha = 0.1f),
+                    ) {
+                        MinimalIcon(R.drawable.minimal_forward, 49f, 28f, unit, textColor.copy(alpha = 0.93f))
+                    }
+                } else {
+                    val pill = buttonShape == PlayerButtonShape.PILL
+                    val round = buttonShape == PlayerButtonShape.ROUND
+                    val filled = pill || round
+                    val sideTint = if (filled) sideIconColor else appleColor
+                    val playTint = if (filled) playIconColor else appleColor
+                    val sideBackground = if (filled) sideColor else Color.Transparent
+                    MinimalButton(
+                        place(331f, 2023f, 124f, if (round) 124f else 140f).alpha(if (canSkipPrevious && controlsEnabled) 1f else 0.4f),
+                        onPrevious,
+                        enabled = canSkipPrevious && controlsEnabled,
+                        shape = CircleShape,
+                        color = sideBackground,
+                    ) {
+                        val size = if (filled) 70f else 120f
+                        MinimalIcon(if (filled) R.drawable.skip_previous else R.drawable.nm_skip_previous, size, size, unit, sideTint)
+                    }
+                    MinimalButton(
+                        place(540f, 2023f, if (pill) 262f else 173f, if (pill) 140f else 173f).then(playModifier),
+                        onPlayPause,
+                        color = if (filled) playColor else Color.Transparent,
+                    ) {
+                        val isPause = playIcon == R.drawable.minimal_pause
+                        val icon =
+                            when (playIcon) {
+                                R.drawable.minimal_pause -> if (filled) R.drawable.pause else R.drawable.nm_pause
+                                R.drawable.minimal_play -> if (filled) R.drawable.play else R.drawable.nm_play_arrow
+                                else -> playIcon
+                            }
+                        val description =
+                            when (playIcon) {
+                                R.drawable.minimal_pause -> R.string.pause
+                                R.drawable.minimal_play -> R.string.play
+                                else -> null
+                            }
+                        if (pill) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                MinimalIcon(icon, 64f, 64f, unit, playTint)
+                                if (description != null) {
+                                    MinimalText(
+                                        stringResource(if (isPause) R.string.pause else R.string.play),
+                                        38f,
+                                        unit,
+                                        playTint,
+                                        Modifier.padding(start = unit * 8f),
+                                    )
+                                }
+                            }
+                        } else {
+                            val size = if (round) 84f else 168f
+                            MinimalIcon(icon, size, size, unit, playTint, description)
+                        }
+                    }
+                    MinimalButton(
+                        place(749f, 2023f, 124f, if (round) 124f else 140f)
+                            .alpha(if (canSkipNext && controlsEnabled) 1f else 0.4f)
+                            .smoothSkipOnHold(),
+                        onNext,
+                        enabled = canSkipNext && controlsEnabled,
+                        shape = CircleShape,
+                        color = sideBackground,
+                    ) {
+                        val size = if (filled) 70f else 120f
+                        MinimalIcon(if (filled) R.drawable.skip_next else R.drawable.nm_skip_next, size, size, unit, sideTint)
+                    }
                 }
                 MinimalButton(place(903f, 2023f, 110f, 110f), onRepeat, enabled = controlsEnabled) {
                     MinimalIcon(

@@ -264,13 +264,13 @@ fun FullArtPlayerContent(
                     when (buttonShape) {
                         PlayerButtonShape.APPLE -> BareButton(res, appleTint(textColor, appleButtonColor), 26.dp, 44.dp, click)
                         PlayerButtonShape.PILL -> BareButton(res, textColor, 26.dp, 44.dp, click)
-                        PlayerButtonShape.ROUND -> FilledSmall(res, buttonColor, iconColor, click)
+                        PlayerButtonShape.ROUND, PlayerButtonShape.MODERN -> FilledSmall(res, buttonColor, iconColor, click)
                     }
                 }
                 when (buttonShape) {
                     PlayerButtonShape.APPLE -> BareButton(R.drawable.more_horiz, appleTint(textColor, appleButtonColor), 26.dp, 44.dp, onMore)
                     PlayerButtonShape.PILL -> BareButton(R.drawable.more_horiz, textColor, 26.dp, 44.dp, onMore)
-                    PlayerButtonShape.ROUND -> {
+                    PlayerButtonShape.ROUND, PlayerButtonShape.MODERN -> {
                         Spacer(Modifier.width(8.dp))
                         FilledSmall(R.drawable.more_horiz, buttonColor, iconColor, onMore)
                     }
@@ -339,6 +339,20 @@ fun FullArtPlayerContent(
                         ) { Icon(painterResource(R.drawable.nm_skip_next), null, modifier = Modifier.size(32.dp)) }
                     }
                 }
+
+                PlayerButtonShape.MODERN ->
+                    ModernTransportButtons(
+                        playIcon = playRes,
+                        playColor = buttonColor,
+                        playIconColor = iconColor,
+                        sideColor = sideButtonColor,
+                        sideIconColor = sideIconColor,
+                        onPrevious = onPrevious,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        nextModifier = Modifier.smoothSkipOnHold(),
+                    )
 
                 PlayerButtonShape.ROUND -> Row(
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),

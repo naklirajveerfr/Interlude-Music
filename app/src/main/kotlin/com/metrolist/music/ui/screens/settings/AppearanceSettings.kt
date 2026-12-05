@@ -251,8 +251,6 @@ fun AppearanceSettings(
         )
     val isFullArtStyle = playerStyle == PlayerStyle.FULLART
     val isImmersiveStyle = playerStyle == PlayerStyle.SPOTIFY
-    // Minimal has its own buttons and seek bar, so their options are left out while it is selected.
-    val isMinimalStyle = playerStyle == PlayerStyle.MINIMAL
     val (canvasEnabled, onCanvasEnabledChange) = rememberPreference(CanvasEnabledKey, defaultValue = true)
     val (canvasSource, onCanvasSourceChange) = rememberEnumPreference(CanvasSourceKey, defaultValue = CanvasSource.ALL)
     var showCanvasSourceDialog by rememberSaveable { mutableStateOf(false) }
@@ -1093,6 +1091,7 @@ fun AppearanceSettings(
                     PlayerButtonShape.ROUND -> "Round"
                     PlayerButtonShape.PILL -> "Pill"
                     PlayerButtonShape.APPLE -> "Soft"
+                    PlayerButtonShape.MODERN -> "Modern"
                 }
             },
         )
@@ -1722,7 +1721,7 @@ fun AppearanceSettings(
                     } else {
                         null
                     },
-                    if (!isMinimalStyle && !isImmersiveStyle) {
+                    if (!isImmersiveStyle) {
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.palette),
                             title = { Text("Player button shape") },
@@ -1732,6 +1731,7 @@ fun AppearanceSettings(
                                         PlayerButtonShape.ROUND -> "Round"
                                         PlayerButtonShape.PILL -> "Pill"
                                         PlayerButtonShape.APPLE -> "Soft"
+                                        PlayerButtonShape.MODERN -> "Modern"
                                     },
                                 )
                             },
@@ -1741,7 +1741,7 @@ fun AppearanceSettings(
                     } else {
                         null
                     },
-                    if (!isMinimalStyle && !isImmersiveStyle) {
+                    if (!isImmersiveStyle) {
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.sliders),
                             title = { Text(stringResource(R.string.player_slider_style)) },

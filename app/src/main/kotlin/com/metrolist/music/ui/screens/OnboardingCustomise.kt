@@ -111,8 +111,8 @@ fun CustomiseStage(
     var step by rememberSaveable { mutableIntStateOf(0) }
     var finishing by rememberSaveable { mutableStateOf(false) }
     val (playerStyle) = rememberEnumPreference(PlayerStyleKey, PlayerStyle.DEFAULT)
-    // Immersive and Minimal bring their own button and slider look, so the other steps are skipped.
-    val lastStep = if (playerStyle == PlayerStyle.SPOTIFY || playerStyle == PlayerStyle.MINIMAL) 0 else LAST_STEP
+    // Immersive brings its own button and slider look, so the other steps are skipped.
+    val lastStep = if (playerStyle == PlayerStyle.SPOTIFY) 0 else LAST_STEP
 
     LaunchedEffect(Unit) {
         if (intro) {
@@ -294,6 +294,7 @@ private fun ButtonShapeStep() {
             PlayerButtonShape.ROUND to R.string.onboarding_shape_round,
             PlayerButtonShape.PILL to R.string.onboarding_shape_pill,
             PlayerButtonShape.APPLE to R.string.onboarding_shape_soft,
+            PlayerButtonShape.MODERN to R.string.onboarding_shape_modern,
         ).forEach { (shape, labelRes) ->
             val selected = buttonShape == shape
             Column(
@@ -337,6 +338,12 @@ private fun ButtonShapePreview(shape: PlayerButtonShape) {
                 PreviewButton(R.drawable.skip_previous, 56.dp, 44.dp, RoundedCornerShape(50), container, onContainer)
                 PreviewButton(R.drawable.play, 96.dp, 56.dp, RoundedCornerShape(50), accent, onAccent)
                 PreviewButton(R.drawable.skip_next, 56.dp, 44.dp, RoundedCornerShape(50), container, onContainer)
+            }
+
+            PlayerButtonShape.MODERN -> {
+                PreviewButton(R.drawable.minimal_rewind, 48.dp, 48.dp, RoundedCornerShape(14.dp), container, onContainer)
+                PreviewButton(R.drawable.minimal_pause, 64.dp, 64.dp, CircleShape, accent, onAccent)
+                PreviewButton(R.drawable.minimal_forward, 48.dp, 48.dp, RoundedCornerShape(14.dp), container, onContainer)
             }
 
             PlayerButtonShape.APPLE -> {

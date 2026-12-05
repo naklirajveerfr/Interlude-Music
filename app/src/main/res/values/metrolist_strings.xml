@@ -1077,6 +1077,7 @@
     <string name="onboarding_shape_round">Round</string>
     <string name="onboarding_shape_pill">Pill</string>
     <string name="onboarding_shape_soft">Soft</string>
+    <string name="onboarding_shape_modern">Modern</string>
     <string name="onboarding_slider_title">Choose your slider style</string>
     <string name="smooth_skip_mute_vocals">Mute vocals when mixing</string>
     <string name="smooth_skip_mute_vocals_desc">Mutes the vocals of the playing song while its beat fades out during a smooth skip. Uses saved lyrics for timing</string>

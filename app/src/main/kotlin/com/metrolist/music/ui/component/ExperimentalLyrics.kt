@@ -221,6 +221,9 @@ fun ExperimentalLyrics(
     // The immersive player always sits on dark artwork, whatever the saved background style is.
     val isImmersivePlayer = playerStyle == PlayerStyle.SPOTIFY &&
         LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
+    // Minimal keeps lyrics in the same plain colour as its other text, without the theme accent.
+    val isMinimalPlayer = playerStyle == PlayerStyle.MINIMAL &&
+        LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
 
     val enabledLanguages = remember(romanizeLyricsList.value) {
         if (romanizeLyricsList.value.isEmpty()) {
@@ -360,7 +363,8 @@ fun ExperimentalLyrics(
 
     val expressiveAccent = when {
         isImmersivePlayer -> Color.White
-        playerBackground == PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.primary
+        playerBackground == PlayerBackgroundStyle.DEFAULT ->
+            if (isMinimalPlayer) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.primary
         else -> Color.White
     }
 
