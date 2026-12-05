@@ -17,6 +17,7 @@ import com.metrolist.innertube.models.SongItem
 import kotlinx.coroutines.flow.combine
 import com.metrolist.innertube.models.WatchEndpoint
 import com.metrolist.innertube.models.BrowseEndpoint
+import com.metrolist.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
 import com.metrolist.innertube.models.YTItem
 import com.metrolist.innertube.models.filterExplicit
 import com.metrolist.innertube.models.filterVideoSongs
@@ -120,9 +121,9 @@ internal fun buildSpeedDialItems(
         .distinctBy { it.id }
         .take(limit)
 
-/** Home feed results don't always carry a video type, but only videos use YouTube frame thumbnails. */
+/** Home feed results don't always carry a video type, so only then is a YouTube frame thumbnail taken to mean video. */
 private fun YTItem.isVideoForSpeedDial() =
-    this is SongItem && (isVideoSong || thumbnail.contains("i.ytimg.com"))
+    this is SongItem && (isVideoSong || (musicVideoType == null && thumbnail.contains("i.ytimg.com")))
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -197,6 +198,7 @@ class HomeViewModel @Inject constructor(
                                     title = item.title,
                                     artists = item.artists.map { Artist(name = it.name, id = it.id) },
                                     thumbnail = item.thumbnailUrl ?: "",
+                                    musicVideoType = MUSIC_VIDEO_TYPE_ATV,
                                 )
 
                             is Album ->
@@ -228,6 +230,7 @@ class HomeViewModel @Inject constructor(
                             title = song.title,
                             artists = song.artists.map { Artist(name = it.name, id = it.id) },
                             thumbnail = song.thumbnailUrl ?: "",
+                            musicVideoType = MUSIC_VIDEO_TYPE_ATV,
                         )
                     }.filterNot { it.id in excluded },
                 artistPicks = picks.filterNot { it.id in excluded },

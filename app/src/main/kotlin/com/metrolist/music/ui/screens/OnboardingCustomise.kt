@@ -219,6 +219,10 @@ private fun selectableBorder(selected: Boolean): Color =
 private fun PlayerStyleStep() {
     val (playerStyle, onPlayerStyleChange) = rememberEnumPreference(PlayerStyleKey, PlayerStyle.DEFAULT)
 
+    val (_, onButtonShapeChange) = rememberEnumPreference(PlayerButtonShapeKey, PlayerButtonShape.ROUND)
+    val (_, onSliderStyleChange) = rememberEnumPreference(SliderStyleKey, SliderStyle.DEFAULT)
+    val (_, onSquigglySliderChange) = rememberPreference(SquigglySliderKey, false)
+
     StepTitle(stringResource(R.string.onboarding_player_style_title))
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(
@@ -233,7 +237,15 @@ private fun PlayerStyleStep() {
                         imageName = imageName,
                         label = stringResource(labelRes),
                         selected = playerStyle == style,
-                        onClick = { onPlayerStyleChange(style) },
+                        onClick = {
+                            // Start Minimal with the buttons and slider shown in its preview.
+                            if (style == PlayerStyle.MINIMAL && playerStyle != style) {
+                                onButtonShapeChange(PlayerButtonShape.MODERN)
+                                onSliderStyleChange(SliderStyle.WAVY)
+                                onSquigglySliderChange(false)
+                            }
+                            onPlayerStyleChange(style)
+                        },
                         modifier = Modifier.width(116.dp),
                     )
                 }

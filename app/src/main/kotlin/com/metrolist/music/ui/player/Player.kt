@@ -1134,6 +1134,7 @@ fun BottomSheetPlayer(
                             modifier = sliderModifier,
                             colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
                             isPlaying = effectiveIsPlaying,
+                            enabled = !isListenTogetherGuest,
                         )
                     } else {
                         WavySlider(
@@ -1157,6 +1158,7 @@ fun BottomSheetPlayer(
                             colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
                             modifier = sliderModifier,
                             isPlaying = effectiveIsPlaying,
+                            enabled = !isListenTogetherGuest,
                         )
                     }
                 }
@@ -1685,6 +1687,7 @@ fun BottomSheetPlayer(
                             modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
                             colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
                             isPlaying = effectiveIsPlaying,
+                            enabled = !isListenTogetherGuest,
                         )
                     } else {
                         WavySlider(
@@ -1708,6 +1711,7 @@ fun BottomSheetPlayer(
                             colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
                             modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
                             isPlaying = effectiveIsPlaying,
+                            enabled = !isListenTogetherGuest,
                         )
                     }
                 }
