@@ -53,7 +53,7 @@ Interlude is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist).
       <img src="assets/screenshots/search.jpeg" height="450" alt="Search">
     </td>
     <td align="center">
-      <img src="assets/screenshots/stats.jpeg" height="450" alt="Statistics">
+      <img src="assets/screenshots/stats-screen.jpeg" height="450" alt="Statistics">
     </td>
     <td align="center">
       <img src="assets/screenshots/spotify-canvas.gif" height="450" alt="Spotify Canvas">
