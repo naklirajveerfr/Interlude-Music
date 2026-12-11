@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.Image
 import androidx.compose.ui.unit.sp
 import com.metrolist.music.ui.theme.LocalGlassBlur
+import com.metrolist.music.constants.ListTitleWeightKey
+import com.metrolist.music.ui.theme.ListTitleWeight
 import com.metrolist.music.ui.theme.LocalFrostedUi
+import com.metrolist.music.ui.theme.LocalListTitleWeight
 import com.metrolist.music.constants.DefaultOpaqueMenuBlurLevel
 import com.metrolist.music.constants.DefaultFrostedMenuBlurLevel
 import com.metrolist.music.constants.DefaultFrostedGlassBlurLevel
@@ -1115,8 +1118,11 @@ class MainActivity : FragmentActivity() {
                 val menuHazeState = remember { HazeState() }
                 val contentHazeState = remember { HazeState() }
 
+                val listTitleWeight by rememberEnumPreference(ListTitleWeightKey, ListTitleWeight.SEMI_BOLD)
+
                 CompositionLocalProvider(
                     LocalFrostedUi provides frostedUi,
+                    LocalListTitleWeight provides listTitleWeight,
                     LocalSoftIcons provides softIcons,
                     LocalGlassBlur provides frostedBlurLevel.dp,
                     LocalGlassHaze provides menuHazeState,

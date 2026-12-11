@@ -1547,6 +1547,15 @@ fun AppearanceSettings(
 
                     add(
                         Material3SettingsItem(
+                            icon = painterResource(R.drawable.queue_music),
+                            title = { Text(stringResource(R.string.list_text_style)) },
+                            description = { Text(stringResource(R.string.list_text_style_desc)) },
+                            onClick = { navController.navigate("settings/appearance/list_text") },
+                        ),
+                    )
+
+                    add(
+                        Material3SettingsItem(
                             icon = painterResource(R.drawable.speed),
                             title = { Text(stringResource(R.string.customize_speed_dial)) },
                             description = { Text(stringResource(R.string.customize_speed_dial_desc)) },

@@ -61,6 +61,7 @@ val settingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.theme, R.string.appearance, R.drawable.palette, "settings/appearance/theme"),
     SettingsSearchEntry(R.string.enable_dynamic_theme, R.string.appearance, R.drawable.palette, "settings/appearance/theme"),
     SettingsSearchEntry(R.string.force_dynamic_color, R.string.appearance, R.drawable.palette, "settings/appearance/theme"),
+    SettingsSearchEntry(R.string.list_text_style, R.string.appearance, R.drawable.queue_music, "settings/appearance/list_text"),
     SettingsSearchEntry(R.string.theme_colors, R.string.appearance, R.drawable.palette, "settings/appearance/theme"),
     SettingsSearchEntry(R.string.player_and_audio, R.string.player_and_audio, R.drawable.play, "settings/player"),
     SettingsSearchEntry(R.string.audio_normalization, R.string.player_and_audio, R.drawable.play, "settings/player"),

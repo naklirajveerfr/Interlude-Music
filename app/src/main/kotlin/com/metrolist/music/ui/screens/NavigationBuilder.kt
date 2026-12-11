@@ -61,6 +61,7 @@ import com.metrolist.music.ui.screens.settings.RomanizationSettings
 import com.metrolist.music.ui.screens.settings.SettingsScreen
 import com.metrolist.music.ui.screens.settings.SmoothSkipSettings
 import com.metrolist.music.ui.screens.settings.StorageSettings
+import com.metrolist.music.ui.screens.settings.ListTextScreen
 import com.metrolist.music.ui.screens.settings.ThemeScreen
 import com.metrolist.music.ui.screens.settings.UpdaterScreen
 import com.metrolist.music.ui.screens.settings.integrations.DiscordSettings
@@ -386,6 +387,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("settings/appearance/speed_dial") {
         SpeedDialCustomizeScreen(navController)
+    }
+
+    composable("settings/appearance/list_text") {
+        ListTextScreen(navController)
     }
 
     composable("settings/appearance/theme") {

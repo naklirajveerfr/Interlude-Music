@@ -1180,4 +1180,12 @@
     <string name="ai_provider_builtin_help">Free translation works out of the box, with no API key. You can optionally add your own key below for higher quality.</string>
     <string name="ai_credentials_optional">Optional: your own API key</string>
     <string name="ai_error_translation_unavailable">Built-in translation is unavailable. Try again later or set an API key.</string>
+    <string name="list_text_style">List text style</string>
+    <string name="list_text_style_desc">Choose how bold song titles look in lists</string>
+    <string name="text_weight">Text weight</string>
+    <string name="weight_slim">Slim</string>
+    <string name="weight_normal">Normal</string>
+    <string name="weight_semi_bold">Semi bold</string>
+    <string name="weight_bold">Bold</string>
+    <string name="weight_extra_bold">Extra bold</string>
 </resources>
