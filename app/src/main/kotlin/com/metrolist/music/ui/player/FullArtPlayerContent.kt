@@ -1,5 +1,7 @@
 package com.metrolist.music.ui.player
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -164,6 +166,9 @@ fun FullArtPlayerContent(
     queueProgress: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     overlay: @Composable BoxScope.() -> Unit = {},
+    playingFrom: String? = null,
+    playingFromLabel: Int = R.string.playing_from,
+    onPlayingFromClick: () -> Unit = {},
 ) {
     val total = duration.coerceAtLeast(1L)
     val favRes = if (isFavorite) R.drawable.favorite else R.drawable.favorite_border
@@ -229,6 +234,26 @@ fun FullArtPlayerContent(
         // The lyrics overlay fades out as the queue opens, so it does not sit sharp on top of the blurred queue backdrop.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }) {
             overlay()
+        }
+
+        // Left out while lyrics are open, they use the top of the screen.
+        if (!showLyrics && !playingFrom.isNullOrBlank()) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = (1f - queueProgress() * 2f).coerceIn(0f, 1f) }
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = if (showArt) 0.55f else 0f), Color.Transparent),
+                        ),
+                    )
+                    .statusBarsPadding()
+                    .padding(start = 56.dp, end = 56.dp, top = 8.dp, bottom = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                PlayingFromHeader(playingFromLabel, playingFrom, if (showArt) Color.White else textColor, onPlayingFromClick)
+            }
         }
 
         Column(

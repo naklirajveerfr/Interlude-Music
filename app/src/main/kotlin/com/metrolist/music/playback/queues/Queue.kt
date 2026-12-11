@@ -15,6 +15,12 @@ interface Queue {
     /** True for open-ended recommendation queues, whose order can be personalized. */
     val isRadio: Boolean get() = false
 
+    /**
+     * What this queue was started from, so the player header can open it: a navigation route,
+     * [PlayingFrom.RADIO], [PlayingFrom.CURRENT_ALBUM], or null when unknown.
+     */
+    val source: String? get() = null
+
     suspend fun getInitialStatus(): Status
 
     fun hasNextPage(): Boolean

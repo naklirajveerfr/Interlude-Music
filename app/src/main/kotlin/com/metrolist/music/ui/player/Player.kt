@@ -5,6 +5,7 @@
 
 package com.metrolist.music.ui.player
 
+import com.metrolist.music.playback.queues.PlayingFrom
 import com.metrolist.music.ui.theme.LocalFrostedUi
 import com.metrolist.music.ui.theme.glass
 import androidx.activity.compose.BackHandler
@@ -946,6 +947,27 @@ fun BottomSheetPlayer(
             collapsedBound = dismissedBound + 1.dp,
             initialAnchor = 1,
         )
+
+    // The "Playing from" header of every player style.
+    val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
+    val queueSource by playerConnection.service.queueSource.collectAsStateWithLifecycle()
+    val playingFrom = queueTitle ?: mediaMetadata?.album?.title
+    val openPlayingFrom: () -> Unit = {
+        val route =
+            PlayingFrom.route(
+                source = queueSource,
+                queueTitle = queueTitle,
+                albumTitle = mediaMetadata?.album?.title,
+                albumId = mediaMetadata?.album?.id ?: currentSong?.album?.id ?: currentSong?.song?.albumId,
+            )
+        if (route != null) {
+            navController.navigate(route)
+            state.collapseSoft()
+        } else {
+            // A radio has no page of its own, its songs are the queue.
+            queueSheetState.expandSoft()
+        }
+    }
 
     val bottomSheetBackgroundColor =
         when (playerBackground) {
@@ -2320,6 +2342,7 @@ fun BottomSheetPlayer(
                             } else {
                                 Thumbnail(
                                     sliderPositionProvider = sliderPositionProvider,
+                                    onPlayingFromClick = openPlayingFrom,
                                     modifier = Modifier.animateContentSize(),
                                     isPlayerExpanded = isExpandedProvider,
                                     isLandscape = true,
@@ -2357,6 +2380,9 @@ fun BottomSheetPlayer(
                     val immersiveLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
                     LaunchedEffect(showInlineLyrics) { if (!showInlineLyrics) isFullScreen = false }
                     SpotifyStylePlayerContent(
+                        playingFrom = playingFrom,
+                        playingFromLabel = playingFromLabel(queueSource),
+                        onPlayingFromClick = openPlayingFrom,
                         mediaMetadata = mediaMetadata,
                         isPlaying = effectiveIsPlaying,
                         isFavorite = currentSong?.song?.liked == true,
@@ -2476,6 +2502,9 @@ fun BottomSheetPlayer(
                     val fullArtLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
                     LaunchedEffect(showInlineLyrics) { if (!showInlineLyrics) isFullScreen = false }
                     FullArtPlayerContent(
+                        playingFrom = playingFrom,
+                        playingFromLabel = playingFromLabel(queueSource),
+                        onPlayingFromClick = openPlayingFrom,
                         artworkUrl = mediaMetadata?.thumbnailUrl,
                         title = mediaMetadata?.title ?: "",
                         artist = mediaMetadata?.artists?.joinToString { it.name } ?: "",
@@ -2608,7 +2637,6 @@ fun BottomSheetPlayer(
                     )
                 } else if (useMinimalStyle) {
                     val minimalLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
-                    val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
                     LaunchedEffect(showInlineLyrics) { if (!showInlineLyrics) isFullScreen = false }
                     mediaMetadata?.let { metadata ->
                         val isEpisode = currentSong?.song?.isEpisode == true
@@ -2617,7 +2645,8 @@ fun BottomSheetPlayer(
                         val isExpandedProvider = remember(state) { { state.isExpanded } }
                         MinimalPlayerContent(
                             mediaMetadata = metadata,
-                            playingFrom = queueTitle ?: metadata.album?.title,
+                            playingFrom = playingFrom,
+                            onPlayingFromClick = openPlayingFrom,
                             position = sliderPosition ?: displayPosition,
                             duration = duration,
                             isPlaying = effectiveIsPlaying,
@@ -2735,6 +2764,7 @@ fun BottomSheetPlayer(
                             artwork = { artworkModifier, sidePadding, cornerRadius ->
                                 Thumbnail(
                                     sliderPositionProvider = sliderPositionProvider,
+                                    onPlayingFromClick = openPlayingFrom,
                                     modifier = artworkModifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
                                     isPlayerExpanded = isExpandedProvider,
                                     isListenTogetherGuest = isListenTogetherGuest,
@@ -2798,6 +2828,7 @@ fun BottomSheetPlayer(
                             } else {
                                 Thumbnail(
                                     sliderPositionProvider = sliderPositionProvider,
+                                    onPlayingFromClick = openPlayingFrom,
                                     modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
                                     isPlayerExpanded = isExpandedProvider,
                                     isListenTogetherGuest = isListenTogetherGuest,

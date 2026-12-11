@@ -537,6 +537,7 @@ fun AutoPlaylistScreen(
                         item(key = "playlist_header") {
                             AutoPlaylistHeader(
                                 name = playlist,
+                                source = "auto_playlist/${viewModel.playlist}",
                                 songs = songs!!,
                                 likeLength = likeLength,
                                 downloadState = downloadState,
@@ -626,6 +627,7 @@ fun AutoPlaylistScreen(
                                                 playerConnection.playQueue(
                                                     ListQueue(
                                                         title = playlist,
+                                                        source = "auto_playlist/${viewModel.playlist}",
                                                         items = songs!!.map { it.toMediaItem() },
                                                         startIndex = songs!!.indexOfFirst { it.id == song.id },
                                                     ),
@@ -856,6 +858,7 @@ fun AutoPlaylistScreen(
 @Composable
 private fun AutoPlaylistHeader(
     name: String,
+    source: String,
     songs: List<Song>,
     likeLength: Int,
     downloadState: Int,
@@ -873,6 +876,7 @@ private fun AutoPlaylistHeader(
             playerConnection.playQueue(
                 ListQueue(
                     title = name,
+                    source = source,
                     items = songs.map { it.toMediaItem() },
                 ),
             )
@@ -881,6 +885,7 @@ private fun AutoPlaylistHeader(
             playerConnection.playQueue(
                 ListQueue(
                     title = name,
+                    source = source,
                     items = songs.shuffled().map { it.toMediaItem() },
                 ),
             )

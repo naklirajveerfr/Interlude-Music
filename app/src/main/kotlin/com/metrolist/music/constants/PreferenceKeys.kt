@@ -35,6 +35,7 @@ enum class MiniPlayerBackgroundStyle {
     GRADIENT,
     PURE_BLACK,
     FROSTED_GLASS,
+    FROSTED_AMBIENT,
 }
 
 val MiniPlayerCornerRadiusKey = floatPreferencesKey("miniPlayerCornerRadius")

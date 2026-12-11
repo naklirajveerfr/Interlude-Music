@@ -125,10 +125,12 @@ fun SpotifyStylePlayerContent(
     queueProgress: () -> Float = { 0f },
     overlay: @Composable BoxScope.() -> Unit = {},
     modifier: Modifier = Modifier,
+    playingFrom: String? = null,
+    playingFromLabel: Int = R.string.playing_from,
+    onPlayingFromClick: () -> Unit = {},
 ) {
     val title = mediaMetadata?.title.orEmpty()
     val artist = mediaMetadata?.artists?.joinToString { it.name }.orEmpty()
-    val albumName = mediaMetadata?.album?.title
     val total = duration.coerceAtLeast(1L)
 
     // The live artwork (canvas video included) is blurred and dimmed in place when lyrics or the queue open.
@@ -201,21 +203,8 @@ fun SpotifyStylePlayerContent(
                 Icon(painterResource(R.drawable.expand_more), null, tint = Color.White)
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (albumName != null) {
-                    Text(
-                        stringResource(R.string.playing_from_album),
-                        color = Color.White.copy(alpha = 0.8f),
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                    )
-                    Text(
-                        albumName,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                if (!playingFrom.isNullOrBlank()) {
+                    PlayingFromHeader(playingFromLabel, playingFrom, Color.White, onPlayingFromClick)
                 }
             }
             IconButton(onClick = onMore) {

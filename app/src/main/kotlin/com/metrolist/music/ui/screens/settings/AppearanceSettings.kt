@@ -1155,6 +1155,7 @@ fun AppearanceSettings(
                     MiniPlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
                     MiniPlayerBackgroundStyle.PURE_BLACK -> stringResource(R.string.pure_black)
                     MiniPlayerBackgroundStyle.FROSTED_GLASS -> stringResource(R.string.frosted_glass)
+                    MiniPlayerBackgroundStyle.FROSTED_AMBIENT -> stringResource(R.string.frosted_ambient)
                 }
             },
         )
@@ -1591,6 +1592,7 @@ fun AppearanceSettings(
                                             MiniPlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
                                             MiniPlayerBackgroundStyle.PURE_BLACK -> stringResource(R.string.pure_black)
                                             MiniPlayerBackgroundStyle.FROSTED_GLASS -> stringResource(R.string.frosted_glass)
+                                            MiniPlayerBackgroundStyle.FROSTED_AMBIENT -> stringResource(R.string.frosted_ambient)
                                         },
                                 )
                             },

@@ -539,7 +539,7 @@ private fun OnlinePlaylistHeader(
                     if (shuffleEndpoint != null) {
                         YouTubeQueue(shuffleEndpoint)
                     } else {
-                        ListQueue(title = playlist.title, items = songs.shuffled().map { it.toMediaItem() })
+                        ListQueue(title = playlist.title, source = "online_playlist/${playlist.id}", items = songs.shuffled().map { it.toMediaItem() })
                     },
                 )
             }

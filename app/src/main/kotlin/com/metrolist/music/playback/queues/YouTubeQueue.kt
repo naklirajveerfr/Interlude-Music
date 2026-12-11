@@ -25,6 +25,18 @@ class YouTubeQueue(
         endpoint.playlistId?.startsWith("RD") == true ||
             (endpoint.videoId != null && endpoint.playlistId == null)
 
+    // Worked out from the starting endpoint, which is replaced as pages load.
+    override val source: String? =
+        endpoint.playlistId.let { id ->
+            when {
+                id == null -> PlayingFrom.RADIO.takeIf { isRadio }
+                id.startsWith("RDCLAK") -> "online_playlist/$id"
+                isRadio -> PlayingFrom.RADIO
+                id.startsWith("OLAK5uy") -> PlayingFrom.CURRENT_ALBUM
+                else -> "online_playlist/$id"
+            }
+        }
+
     private class EmptyRadioQueueException : IllegalStateException()
 
     override suspend fun getInitialStatus(): Queue.Status {

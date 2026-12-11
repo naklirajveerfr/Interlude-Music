@@ -315,6 +315,7 @@ fun AlbumMenu(
                                         playerConnection.playQueue(
                                             ListQueue(
                                                 title = album.album.title,
+                                                source = "album/${album.id}",
                                                 items = songs.map(Song::toMediaItem),
                                             ),
                                         )
@@ -341,6 +342,7 @@ fun AlbumMenu(
                                         playerConnection.playQueue(
                                             ListQueue(
                                                 title = album.album.title,
+                                                source = "album/${album.id}",
                                                 items = songs.shuffled().map(Song::toMediaItem),
                                             ),
                                         )

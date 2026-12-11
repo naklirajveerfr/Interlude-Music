@@ -17,6 +17,8 @@ class YouTubeAlbumRadio(
     private var playlistId: String,
 ) : Queue {
     override val preloadItem: MediaMetadata? = null
+    override var source: String = PlayingFrom.CURRENT_ALBUM
+        private set
 
     private val endpoint: WatchEndpoint
         get() = WatchEndpoint(
@@ -30,6 +32,7 @@ class YouTubeAlbumRadio(
     override suspend fun getInitialStatus(): Queue.Status = withContext(IO) {
         val albumSongs = YouTube.albumSongs(playlistId).getOrThrow()
         albumSongCount = albumSongs.size
+        albumSongs.firstOrNull()?.album?.id?.let { source = "album/$it" }
         Queue.Status(
             title = albumSongs.first().album?.name.orEmpty(),
             items = albumSongs.map { it.toMediaItem() },

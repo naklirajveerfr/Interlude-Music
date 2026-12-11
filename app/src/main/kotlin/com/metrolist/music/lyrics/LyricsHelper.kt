@@ -19,6 +19,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -30,6 +32,9 @@ import javax.inject.Inject
 private const val MAX_LYRICS_FETCH_MS = 25000L
 private const val PER_PROVIDER_TIMEOUT_MS = 8000L
 private const val PROVIDER_NONE = ""
+private const val SYNC_NONE = 0
+private const val SYNC_LINE = 1
+private const val SYNC_WORD = 2
 
 class LyricsHelper
 @Inject
@@ -91,45 +96,70 @@ constructor(
             val cleanedTitle = LyricsUtils.cleanTitleForSearch(mediaMetadata.title)
             val enabledProviders = if (songProvider != null) listOf(songProvider) else orderedProviders.filter { it.isEnabled(context) }
 
-            Timber.tag("LyricsHelper").d("Starting sequential fetch for: $cleanedTitle by ${mediaMetadata.artists.joinToString { it.name }}")
+            Timber.tag("LyricsHelper").d("Starting fetch for: $cleanedTitle by ${mediaMetadata.artists.joinToString { it.name }}")
             Timber.tag("LyricsHelper").d("Enabled providers in order: ${enabledProviders.joinToString { it.name }}")
 
-            for (provider in enabledProviders) {
-                Timber.tag("LyricsHelper").d("Trying provider: ${provider.name}")
-                val providerResult = try {
-                    withTimeoutOrNull(PER_PROVIDER_TIMEOUT_MS) {
-                        provider.getLyrics(
-                            context,
-                            mediaMetadata.id,
-                            cleanedTitle,
-                            mediaMetadata.artists.joinToString { it.name },
-                            mediaMetadata.duration,
-                            mediaMetadata.album?.title,
-                        )
+            // All providers are asked at once, then read in the user's order. Word synced lyrics win right away,
+            // otherwise the first line synced result, otherwise the first plain one.
+            val best = coroutineScope {
+                val requests = enabledProviders.map { provider ->
+                    async {
+                        val providerResult = try {
+                            withTimeoutOrNull(PER_PROVIDER_TIMEOUT_MS) {
+                                provider.getLyrics(
+                                    context,
+                                    mediaMetadata.id,
+                                    cleanedTitle,
+                                    mediaMetadata.artists.joinToString { it.name },
+                                    mediaMetadata.duration,
+                                    mediaMetadata.album?.title,
+                                )
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Timber.tag("LyricsHelper").w("${provider.name} threw: ${e.message}")
+                            null
+                        }
+
+                        if (providerResult != null && providerResult.isSuccess) {
+                            val filtered = LyricsUtils.filterLyricsCreditLines(providerResult.getOrNull()!!)
+                            LyricsWithProvider(filtered, provider.name) to syncLevel(filtered)
+                        } else {
+                            val errorMsg = providerResult?.exceptionOrNull()?.message ?: "timeout or exception"
+                            Timber.tag("LyricsHelper").w("${provider.name} failed: $errorMsg")
+                            null
+                        }
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Timber.tag("LyricsHelper").w("${provider.name} threw: ${e.message}")
-                    null
                 }
 
-                if (providerResult != null && providerResult.isSuccess) {
-                    Timber.tag("LyricsHelper").i("Got lyrics from ${provider.name}")
-                    val filtered = LyricsUtils.filterLyricsCreditLines(providerResult.getOrNull()!!)
-                    return@withTimeoutOrNull LyricsWithProvider(filtered, provider.name)
-                } else {
-                    val errorMsg = providerResult?.exceptionOrNull()?.message ?: "timeout or exception"
-                    Timber.tag("LyricsHelper").w("${provider.name} failed: $errorMsg")
+                var best: Pair<LyricsWithProvider, Int>? = null
+                for (request in requests) {
+                    val found = request.await() ?: continue
+                    if (found.second > (best?.second ?: -1)) best = found
+                    if (found.second == SYNC_WORD) break
                 }
+                requests.forEach { it.cancel() }
+                best?.first
             }
 
-            Timber.tag("LyricsHelper").w("No lyrics found after checking all providers")
-            LyricsWithProvider(LYRICS_NOT_FOUND, PROVIDER_NONE)
+            if (best != null) {
+                Timber.tag("LyricsHelper").i("Using lyrics from ${best.provider}")
+            } else {
+                Timber.tag("LyricsHelper").w("No lyrics found after checking all providers")
+            }
+            best ?: LyricsWithProvider(LYRICS_NOT_FOUND, PROVIDER_NONE)
         }
 
         return result ?: LyricsWithProvider(LYRICS_NOT_FOUND, PROVIDER_NONE)
     }
+
+    private fun syncLevel(lyrics: String): Int =
+        when {
+            !lyricsTextLooksSynced(lyrics) -> SYNC_NONE
+            LyricsUtils.parseLyrics(lyrics).any { !it.words.isNullOrEmpty() } -> SYNC_WORD
+            else -> SYNC_LINE
+        }
 
     suspend fun getAllLyrics(
         mediaId: String,

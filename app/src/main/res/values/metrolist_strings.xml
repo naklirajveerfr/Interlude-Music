@@ -432,6 +432,10 @@
     <string name="lyrics_romanize_as_main">Show romanized lyrics as main</string>
 
     <string name="playing_from_album">Playing from Album</string>
+    <string name="playing_from_radio">Playing from Radio</string>
+    <string name="playing_from_playlist">Playing from Playlist</string>
+    <string name="playing_from_artist">Playing from Artist</string>
+    <string name="playing_from">Playing from</string>
     <string name="integrations">Integrations</string>
     <string name="interlude_title">Interlude</string>
     <string name="import_label">Import</string>
@@ -476,6 +480,7 @@
     <string name="mini_player_background_style">Mini-player background style</string>
     <string name="transparent">Transparent</string>
     <string name="frosted_glass">Frosted glass</string>
+    <string name="frosted_ambient">Frosted ambient</string>
     <string name="mini_player_corner_radius">Mini-player corner radius</string>
     <string name="mini_player_background_not_available">Unavailable when the new mini-player design is disabled</string>
     <string name="cache_size_warning_title">Hold on!</string>

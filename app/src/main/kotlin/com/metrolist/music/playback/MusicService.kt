@@ -375,7 +375,14 @@ class MusicService :
     private lateinit var audioQuality: com.metrolist.music.constants.AudioQuality
 
     private var currentQueue: Queue = EmptyQueue
+    /** See [Queue.source]. */
+    val queueSource = MutableStateFlow<String?>(null)
     var queueTitle: String? = null
+        set(value) {
+            // A title set from elsewhere (Listen Together) no longer matches the old source.
+            if (value != field) queueSource.value = null
+            field = value
+        }
 
     val currentMediaMetadata = MutableStateFlow<com.metrolist.music.models.MediaMetadata?>(null)
     private val currentSong =
@@ -1950,6 +1957,12 @@ class MusicService :
                 queueTitle = initialStatus.title
             }
             if (initialStatus.items.isEmpty()) return@launch
+            // A restored queue is a plain list, so its source comes from what was saved.
+            if (restoringQueue) {
+                queueSource.value = queueSourcePrefs.getString("source", null)
+            } else {
+                updateQueueSource(queue.source)
+            }
             // Track original queue size for shuffle playlist first feature
             originalQueueSize = initialStatus.items.size
             if (queue.preloadItem != null) {
@@ -1989,7 +2002,15 @@ class MusicService :
     fun adoptQueue(queue: Queue, title: String? = null, initialQueueSize: Int = 0) {
         currentQueue = queue
         queueTitle = title
+        updateQueueSource(queue.source)
         originalQueueSize = initialQueueSize
+    }
+
+    private val queueSourcePrefs by lazy { getSharedPreferences("queue_source", MODE_PRIVATE) }
+
+    private fun updateQueueSource(source: String?) {
+        queueSource.value = source
+        queueSourcePrefs.edit().putString("source", source).apply()
     }
 
     fun startRadioSeamlessly() {
@@ -2025,6 +2046,7 @@ class MusicService :
                 if (initialStatus.title != null) {
                     queueTitle = initialStatus.title
                 }
+                updateQueueSource(radioQueue.source)
 
                 val radioItems =
                     personalizeRadio(

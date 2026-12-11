@@ -5,6 +5,7 @@
 
 package com.metrolist.music.ui.player
 
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.Animatable
@@ -209,6 +210,7 @@ fun Thumbnail(
     showHeader: Boolean = true,
     horizontalPadding: Dp = PlayerHorizontalPadding,
     cornerRadius: Dp? = null,
+    onPlayingFromClick: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
@@ -373,6 +375,7 @@ fun Thumbnail(
                 if (!isLandscape && showHeader) {
                     ThumbnailHeader(
                         queueTitle = queueTitle,
+                        onClick = onPlayingFromClick,
                         albumTitle = mediaMetadata?.album?.title,
                         textColor = textBackgroundColor
                     )
@@ -492,6 +495,7 @@ private fun ThumbnailHeader(
     queueTitle: String?,
     albumTitle: String?,
     textColor: Color,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val listenTogetherManager = LocalListenTogetherManager.current
@@ -507,6 +511,13 @@ private fun ThumbnailHeader(
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(
+                    interactionSource = null,
+                    indication = null,
+                    enabled = !(queueTitle ?: albumTitle).isNullOrBlank(),
+                    onClick = onClick,
+                )
         ) {
             // Listen Together indicator
             if (listenTogetherRoleState?.value != RoomRole.NONE) {

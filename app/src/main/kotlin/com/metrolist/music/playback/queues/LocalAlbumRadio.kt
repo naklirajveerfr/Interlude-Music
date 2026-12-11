@@ -19,6 +19,7 @@ class LocalAlbumRadio(
     private val startIndex: Int = 0,
 ) : Queue {
     override val preloadItem: MediaMetadata? = null
+    override val source: String = "album/${albumWithSongs.album.id}"
 
     private lateinit var playlistId: String
     private val endpoint: WatchEndpoint

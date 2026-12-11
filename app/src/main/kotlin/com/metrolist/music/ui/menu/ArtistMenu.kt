@@ -112,6 +112,7 @@ fun ArtistMenu(
                                             playerConnection.playQueue(
                                                 ListQueue(
                                                     title = artist.artist.name,
+                                                    source = "artist/${artist.id}",
                                                     items = songs,
                                                 ),
                                             )
@@ -144,6 +145,7 @@ fun ArtistMenu(
                                             playerConnection.playQueue(
                                                 ListQueue(
                                                     title = artist.artist.name,
+                                                    source = "artist/${artist.id}",
                                                     items = songs,
                                                 ),
                                             )

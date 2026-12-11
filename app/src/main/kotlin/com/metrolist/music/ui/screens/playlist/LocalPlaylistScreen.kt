@@ -692,6 +692,7 @@ fun LocalPlaylistScreen(
                                                 playerConnection.playQueue(
                                                     ListQueue(
                                                         title = playlist!!.playlist.name,
+                                                        source = "local_playlist/${playlist!!.id}",
                                                         items = songs.map { it.song.toMediaItem() },
                                                         startIndex = songs.indexOfFirst { it.map.id == song.map.id },
                                                     ),
@@ -1073,6 +1074,7 @@ fun LocalPlaylistHeader(
             playerConnection.playQueue(
                 ListQueue(
                     title = playlist.playlist.name,
+                    source = "local_playlist/${playlist.id}",
                     items = songs.map { it.song.toMediaItem() },
                 ),
             )
@@ -1081,6 +1083,7 @@ fun LocalPlaylistHeader(
             playerConnection.playQueue(
                 ListQueue(
                     title = playlist.playlist.name,
+                    source = "local_playlist/${playlist.id}",
                     items = songs.shuffled().map { it.song.toMediaItem() },
                 ),
             )

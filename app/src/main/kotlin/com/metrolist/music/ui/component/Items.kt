@@ -7,6 +7,7 @@
 
 package com.metrolist.music.ui.component
 
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -292,6 +293,34 @@ internal suspend fun sampleAmbientColors(
     }
 
 /**
+ * The cover's edge colours spread sideways from the cover and fade out, like YouTube's ambient mode.
+ * [coverEdge] is how far from the left, in pixels, the cover ends.
+ */
+@PublishedApi
+internal fun DrawScope.drawAmbientLight(
+    colors: List<Color>,
+    coverEdge: Float,
+) {
+    val edgeFrac = coverEdge.coerceAtMost(size.width * 0.9f) / size.width
+    val stripH = size.height / AMBIENT_STRIPS
+    for (k in 0 until AMBIENT_STRIPS) {
+        val pos = ((k + 0.5f) / AMBIENT_STRIPS * AMBIENT_ROWS - 0.5f).coerceIn(0f, AMBIENT_ROWS - 1f)
+        val lo = pos.toInt().coerceAtMost(AMBIENT_ROWS - 2)
+        val color = lerpColor(colors[lo], colors[lo + 1], pos - lo)
+        drawRect(
+            Brush.horizontalGradient(
+                0f to color.copy(alpha = 0.85f),
+                edgeFrac to color.copy(alpha = 0.85f),
+                edgeFrac + (1f - edgeFrac) * 0.45f to color.copy(alpha = 0.3f),
+                1f to Color.Transparent,
+            ),
+            topLeft = Offset(0f, (k * stripH).toInt().toFloat()),
+            size = androidx.compose.ui.geometry.Size(size.width, ((k + 1) * stripH).toInt() - (k * stripH).toInt().toFloat()),
+        )
+    }
+}
+
+/**
  * The cover's colour all the way round its edge, clockwise from the right-middle, ending back on the right-middle
  * so the list can drive a sweep gradient: right, bottom-right, bottom, bottom-left, left, top-left, top, top-right, right.
  */
@@ -350,25 +379,8 @@ inline fun ListItem(
                                         1f to Color.Transparent,
                                     ),
                                 )
-                                // The cover's edge colours spread sideways from the cover and fade out, like YouTube's ambient mode.
-                                val thumbEdge = ((6 + 6).dp + ListThumbnailSize).toPx().coerceAtMost(size.width * 0.9f)
-                                val edgeFrac = thumbEdge / size.width
-                                val stripH = size.height / AMBIENT_STRIPS
-                                for (k in 0 until AMBIENT_STRIPS) {
-                                    val pos = ((k + 0.5f) / AMBIENT_STRIPS * AMBIENT_ROWS - 0.5f).coerceIn(0f, AMBIENT_ROWS - 1f)
-                                    val lo = pos.toInt().coerceAtMost(AMBIENT_ROWS - 2)
-                                    val color = lerpColor(ambient[lo], ambient[lo + 1], pos - lo)
-                                    drawRect(
-                                        Brush.horizontalGradient(
-                                            0f to color.copy(alpha = 0.85f),
-                                            edgeFrac to color.copy(alpha = 0.85f),
-                                            edgeFrac + (1f - edgeFrac) * 0.45f to color.copy(alpha = 0.3f),
-                                            1f to Color.Transparent,
-                                        ),
-                                        topLeft = Offset(0f, (k * stripH).toInt().toFloat()),
-                                        size = androidx.compose.ui.geometry.Size(size.width, ((k + 1) * stripH).toInt() - (k * stripH).toInt().toFloat()),
-                                    )
-                                }
+                                val thumbEdge = ((6 + 6).dp + ListThumbnailSize).toPx()
+                                drawAmbientLight(ambient, thumbEdge)
                             }.border(
                                 1.dp,
                                 Brush.horizontalGradient(

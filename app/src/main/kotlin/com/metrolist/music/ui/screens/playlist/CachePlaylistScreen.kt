@@ -318,6 +318,7 @@ fun CachePlaylistScreen(
                                         playerConnection.playQueue(
                                             ListQueue(
                                                 title = "Cache Songs",
+                                                source = "cache_playlist/cached",
                                                 items = cachedSongs.map { it.toMediaItem() },
                                                 startIndex = cachedSongs.indexOfFirst { it.id == song.id }
                                             )
@@ -503,6 +504,7 @@ private fun CachePlaylistHeader(
             playerConnection.playQueue(
                 ListQueue(
                     title = "Cache Songs",
+                    source = "cache_playlist/cached",
                     items = songs.map { it.toMediaItem() },
                 ),
             )
@@ -511,6 +513,7 @@ private fun CachePlaylistHeader(
             playerConnection.playQueue(
                 ListQueue(
                     title = "Cache Songs",
+                    source = "cache_playlist/cached",
                     items = songs.shuffled().map { it.toMediaItem() },
                 ),
             )

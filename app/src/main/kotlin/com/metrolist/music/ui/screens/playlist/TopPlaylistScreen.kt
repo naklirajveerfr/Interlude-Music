@@ -279,6 +279,7 @@ fun TopPlaylistScreen(
                         item(key = "playlist_header") {
                             TopPlaylistHeader(
                                 name = name,
+                                source = "top_playlist/${viewModel.top}",
                                 songs = songs!!,
                                 likeLength = likeLength,
                                 downloadState = downloadState,
@@ -372,6 +373,7 @@ fun TopPlaylistScreen(
                                             playerConnection.playQueue(
                                                 ListQueue(
                                                     title = name,
+                                                    source = "top_playlist/${viewModel.top}",
                                                     items = songs!!.map { it.toMediaItem() },
                                                     startIndex = songs!!.indexOfFirst { it.id == song.id }
                                                 ),
@@ -543,6 +545,7 @@ fun TopPlaylistScreen(
 @Composable
 private fun TopPlaylistHeader(
     name: String,
+    source: String,
     songs: List<Song>,
     likeLength: Int,
     downloadState: Int,
@@ -560,6 +563,7 @@ private fun TopPlaylistHeader(
             playerConnection.playQueue(
                 ListQueue(
                     title = name,
+                    source = source,
                     items = songs.map { it.toMediaItem() },
                 ),
             )
@@ -568,6 +572,7 @@ private fun TopPlaylistHeader(
             playerConnection.playQueue(
                 ListQueue(
                     title = name,
+                    source = source,
                     items = songs.shuffled().map { it.toMediaItem() },
                 ),
             )

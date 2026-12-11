@@ -7,6 +7,10 @@
 
 package com.metrolist.music.ui.player
 
+import com.metrolist.music.ui.component.sampleAmbientColors
+import com.metrolist.music.ui.component.drawAmbientLight
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.produceState
 import com.metrolist.music.ui.theme.LocalFrostedUi
 import com.metrolist.music.ui.theme.glass
 import android.content.res.Configuration
@@ -298,8 +302,16 @@ private fun NewMiniPlayer(
         MiniPlayerBackgroundStyle.GRADIENT   -> MaterialTheme.colorScheme.surfaceContainer
         MiniPlayerBackgroundStyle.PURE_BLACK -> Color.Black
         MiniPlayerBackgroundStyle.FROSTED_GLASS -> MaterialTheme.colorScheme.surfaceContainer
+        MiniPlayerBackgroundStyle.FROSTED_AMBIENT -> MaterialTheme.colorScheme.surfaceContainer
     }
-    val useGlass = miniPlayerBackground == MiniPlayerBackgroundStyle.FROSTED_GLASS ||
+    val isAmbient = miniPlayerBackground == MiniPlayerBackgroundStyle.FROSTED_AMBIENT
+    val isFrosted = isAmbient || miniPlayerBackground == MiniPlayerBackgroundStyle.FROSTED_GLASS
+    // The old colours stay until the next cover is sampled, so the light does not blink between songs.
+    val ambientUrl = mediaMetadata?.thumbnailUrl?.takeIf { isAmbient }
+    val ambient by produceState<List<Color>?>(null, ambientUrl) {
+        if (ambientUrl != null) value = sampleAmbientColors(context, ambientUrl)
+    }
+    val useGlass = isFrosted ||
         (LocalFrostedUi.current && miniPlayerBackground == MiniPlayerBackgroundStyle.DEFAULT)
     val forceLightColors = !useDarkTheme && (miniPlayerBackground == MiniPlayerBackgroundStyle.PURE_BLACK ||
             miniPlayerBackground == MiniPlayerBackgroundStyle.BLUR ||
@@ -390,15 +402,31 @@ private fun NewMiniPlayer(
                     .clip(miniPlayerShape)
                     .then(
                         if (useGlass) {
-                            Modifier.glass(miniPlayerShape, tintAlpha = if (miniPlayerBackground == MiniPlayerBackgroundStyle.FROSTED_GLASS) 0.3f else 0.45f, bordered = false, chrome = true, force = true)
+                            Modifier.glass(miniPlayerShape, tintAlpha = if (isFrosted) 0.3f else 0.45f, bordered = false, chrome = true, force = true)
                         } else {
                             Modifier.background(color = backgroundColor)
                         },
                     )
-                    .border(
-                        1.dp,
-                        outlineColor.copy(alpha = if (useGlass && miniPlayerBackground != MiniPlayerBackgroundStyle.FROSTED_GLASS) 0.1f else 0.3f),
-                        miniPlayerShape,
+                    .then(
+                        if (isAmbient) {
+                            Modifier
+                                .drawBehind {
+                                    // The cover ends after the row padding and the 48dp play button.
+                                    ambient?.let { drawAmbientLight(it, (8 + 48).dp.toPx()) }
+                                }.border(
+                                    1.dp,
+                                    Brush.horizontalGradient(
+                                        listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.1f)),
+                                    ),
+                                    miniPlayerShape,
+                                )
+                        } else {
+                            Modifier.border(
+                                1.dp,
+                                outlineColor.copy(alpha = if (useGlass && !isFrosted) 0.1f else 0.3f),
+                                miniPlayerShape,
+                            )
+                        },
                     )
                     .clickable(
                         interactionSource = interactionSource,

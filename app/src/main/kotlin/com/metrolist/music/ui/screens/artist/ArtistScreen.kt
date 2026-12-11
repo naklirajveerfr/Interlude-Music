@@ -593,6 +593,7 @@ fun ArtistScreen(
                                                         playerConnection.playQueue(
                                                             ListQueue(
                                                                 title = displayArtistName ?: "Unknown Artist",
+                                                                source = "artist/${viewModel.artistId}",
                                                                 items = librarySongs.map { it.toMediaItem() },
                                                                 startIndex = index,
                                                             ),
@@ -912,6 +913,7 @@ fun ArtistScreen(
                                 playerConnection.playQueue(
                                     ListQueue(
                                         title = displayArtistName ?: "Unknown Artist",
+                                        source = "artist/${viewModel.artistId}",
                                         items = librarySongs.map { it.toMediaItem() },
                                     ),
                                 )
@@ -932,6 +934,7 @@ fun ArtistScreen(
                                             playerConnection.playQueue(
                                                 ListQueue(
                                                     title = displayArtistName ?: artistPage.artist.title,
+                                                    source = "artist/${viewModel.artistId}",
                                                     items = songs,
                                                 ),
                                             )
@@ -942,6 +945,7 @@ fun ArtistScreen(
                                                 playerConnection.playQueue(
                                                     ListQueue(
                                                         title = displayArtistName ?: artistPage.artist.title,
+                                                        source = "artist/${viewModel.artistId}",
                                                         items = songs,
                                                     ),
                                                 )
@@ -955,6 +959,7 @@ fun ArtistScreen(
                                 playerConnection.playQueue(
                                     ListQueue(
                                         title = displayArtistName ?: artistPage.artist.title,
+                                        source = "artist/${viewModel.artistId}",
                                         items = songs,
                                     ),
                                 )

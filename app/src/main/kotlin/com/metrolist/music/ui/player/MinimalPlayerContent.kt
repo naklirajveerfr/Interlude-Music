@@ -157,6 +157,7 @@ fun MinimalPlayerContent(
     sideIconColor: Color = textColor,
     appleColor: Color = textColor,
     seekBar: (@Composable () -> Unit)? = null,
+    onPlayingFromClick: () -> Unit = {},
 ) {
     val iconRoundness by rememberPreference(IconRoundednessKey, defaultValue = 8f)
     val hideThumbnail by rememberPreference(HidePlayerThumbnailKey, false)
@@ -190,11 +191,23 @@ fun MinimalPlayerContent(
 
             AnimatedVisibility(visible = !showLyrics, enter = fadeIn(fadeInSpec), exit = fadeOut(fadeInSpec)) {
                 Box(Modifier.fillMaxSize()) {
-                    Box(place(540f, 138f, 900f, 60f), contentAlignment = Alignment.Center) {
+                    Box(
+                        place(540f, 138f, 900f, 60f).clickable(
+                            interactionSource = null,
+                            indication = null,
+                            enabled = !playingFrom.isNullOrBlank(),
+                            onClick = onPlayingFromClick,
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         MinimalText(stringResource(R.string.now_playing), 40f, unit, textColor)
                     }
                     if (!playingFrom.isNullOrBlank()) {
-                        Box(place(540f, 138f, 900f, 60f, offsetY = 57f), contentAlignment = Alignment.Center) {
+                        Box(
+                            place(540f, 138f, 900f, 60f, offsetY = 57f)
+                                .clickable(interactionSource = null, indication = null, onClick = onPlayingFromClick),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             MinimalText(playingFrom, 40f, unit, textColor.copy(alpha = 0.8f), Modifier.basicMarquee())
                         }
                     }
