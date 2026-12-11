@@ -89,7 +89,7 @@ Interlude is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist).
 * **Spotify Canvas:** looping Canvas videos play full-screen behind the player in the Full Art and Immersive styles. The next song's Canvas is prefetched and cached on disk. Canvas requires a connected Spotify account. Animated artwork from Apple Music is supported too.
 * **Material 3 Expressive** design with wavy progress components.
 * **Frosted Glass UI**
-* Three player styles: **Default**,**Full Art**. and **Immersive**
+* Three player styles: **Default**,**Full Art**,**Minimal** and **Immersive**
 * **Player button shapes:** Round, Pill, or Soft.
 * Custom player button colours.
 * Customizable backgrounds for the player, mini player, and menus:
