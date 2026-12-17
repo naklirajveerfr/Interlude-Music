@@ -142,6 +142,26 @@ adb install -r app/build/outputs/apk/foss/debug/*.apk
 
 If multiple APKs are present in the directory, install the desired APK by its filename instead of using `*`.
 
+### Troubleshooting
+
+**Missing debug keystore**
+
+If Gradle reports that `debug.keystore` is missing, generate one using your JDK's `keytool`:
+
+```bash
+keytool -genkeypair -v \
+  -keystore ~/.android/debug.keystore \
+  -storepass android \
+  -alias androiddebugkey \
+  -keypass android \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 10000 \
+  -dname "CN=Android Debug,O=Android,C=US"
+```
+
+This is only required if the debug keystore does not already exist. It does not replace the release signing key.
+
 ## Status
 
 Interlude is actively being developed.
