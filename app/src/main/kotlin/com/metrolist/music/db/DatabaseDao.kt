@@ -153,6 +153,10 @@ interface DatabaseDao {
     @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY totalPlayTime")
     fun songsByPlayTimeAsc(): Flow<List<Song>>
 
+    @Transaction
+    @Query("SELECT * FROM song WHERE thumbnailUrl IS NOT NULL ORDER BY totalPlayTime DESC LIMIT :limit")
+    fun mostListenedSongsWithCover(limit: Int): Flow<List<Song>>
+
 
     fun songs(
         sortType: SongSortType,

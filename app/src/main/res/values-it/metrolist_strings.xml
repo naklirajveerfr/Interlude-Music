@@ -522,7 +522,6 @@
     <string name="enable_lyricsplus_desc">Testi sincronizzati da più fonti</string>
     <string name="lyrics_provider_selection">Selezione del fornitore</string>
     <string name="lyrics_provider_selection_desc">Scegli quali fornitori di testi utilizzare</string>
-    <string name="lyrics_provider_priority">Priorità dei fornitori di testi</string>
     <string name="check_for_updates_button">Controlla aggiornamenti</string>
     <string name="hide_changelog">Nascondi le novità</string>
     <string name="view_changelog">Mostra le novità</string>
@@ -534,7 +533,6 @@
     <string name="error_episode_save">Errore nel salvare l\'episodio</string>
     <string name="error_episode_remove">Errore nel rimuovere l\'episodio</string>
     <string name="error_podcast_subscribe">Errore nel seguire il podcast</string>
-    <string name="lyrics_provider_priority_desc">Trascina per riordinare i fornitori in base alle preferenze. Una posizione più alta significa una priorità più alta</string>
     <string name="changelog">Novità</string>
     <string name="changelog_empty">Nessuna novità disponibile</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

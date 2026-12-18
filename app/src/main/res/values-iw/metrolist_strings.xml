@@ -146,8 +146,6 @@
     <string name="set_quick_picks">הגדר בחירות מהירות</string>
     <string name="last_song_listened">בהתבסס על השיר האחרון שהאזנתי לו</string>
     <string name="app_language">שפת האפליקציה</string>
-    <string name="lyrics_provider_priority">עדיפות לספק מילות השיר</string>
-    <string name="lyrics_provider_priority_desc">גרור כדי לסדר מחדש ספקים לפי העדפה. מיקום גבוה יותר -&gt; עדיפות גבוהה יותר.</string>
     <string name="config_proxy">הגדרת proxy</string>
     <string name="proxy_username">שם משתמש של Proxy</string>
     <string name="proxy_password">סיסמת Proxy</string>

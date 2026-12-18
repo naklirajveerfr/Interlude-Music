@@ -554,8 +554,6 @@
     <string name="enable_song_cache_desc">Almacenar canciones en caché automáticamente para una reproducción más rápida en el futuro</string>
     <string name="sort_ascending">Ordenar de menor a mayor</string>
     <string name="sort_descending">Ordenar de mayor a menor</string>
-    <string name="lyrics_provider_priority">Prioridad de proveedores de letras</string>
-    <string name="lyrics_provider_priority_desc">Arrastra para reordenar los proveedores según tu preferencia. Una posición más alta significa mayor prioridad</string>
     <string name="experimental_lyrics">Letras experimentales</string>
     <string name="experimental_lyrics_desc">Activar el nuevo componente de letras experimentales con animaciones y rendimiento mejorados</string>
     <string name="experimental_lyrics_beta_title">Función experimental</string>

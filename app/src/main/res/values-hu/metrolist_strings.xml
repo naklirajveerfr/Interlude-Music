@@ -232,8 +232,6 @@
     <string name="enable_song_cache_desc">Zenék automatikus cache-elése a jövőbeli gyors lejátszáshoz</string>
     <string name="prevent_duplicate_tracks_in_queue">Duplikált számok eltávolítása a lejátszási sorból</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">Amennyiben a már a korábban a listában megtalálható dalt újra hozzá kívánja adni, a korábbi dal törlésre kerül az újbóli listázás helyett</string>
-    <string name="lyrics_provider_priority">Dalszöveg szolgáltató sorrend</string>
-    <string name="lyrics_provider_priority_desc">Preferenciájának megfelelően állítsa sorrendbe a szolgáltatókat. Magasabb pozíció magasabb prioritást jelent</string>
     <string name="persistent_shuffle_title">Tartós keverés</string>
     <string name="persistent_shuffle_desc">A keverés bekapcsolva marad új dal vagy lista indításakor is</string>
     <string name="export_playlist">Lista exportálása</string>

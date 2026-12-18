@@ -8,7 +8,6 @@ package com.metrolist.music.lyrics
 import android.content.Context
 import android.util.LruCache
 import androidx.datastore.preferences.core.edit
-import com.metrolist.music.constants.LyricsProviderOrderKey
 import com.metrolist.music.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.metrolist.music.models.MediaMetadata
 import com.metrolist.music.utils.NetworkConnectivityObserver
@@ -22,7 +21,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -42,11 +40,8 @@ constructor(
     @ApplicationContext private val context: Context,
     private val networkConnectivity: NetworkConnectivityObserver,
 ) {
-    val preferred =
-        context.dataStore.data
-            .map { preferences ->
-                resolveLyricsProviders(preferences)
-            }.distinctUntilChanged()
+    private val providers =
+        LyricsProviderRegistry.getDefaultProviderOrder().mapNotNull { LyricsProviderRegistry.getProviderByName(it) }
 
     private val cache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
     private var currentLyricsJob: Job? = null
@@ -76,9 +71,6 @@ constructor(
             return LyricsWithProvider(cached.lyrics, cached.providerName)
         }
 
-        val orderedProviders = context.dataStore.data
-            .map { preferences -> resolveLyricsProviders(preferences) }
-            .first()
         val songProviderName = context.dataStore.data.first()[androidx.datastore.preferences.core.stringPreferencesKey("lyricsProviderOverride_${mediaMetadata.id}")]
         val songProvider = songProviderName?.let { LyricsProviderRegistry.getProviderByName(it) }
 
@@ -94,7 +86,7 @@ constructor(
 
         val result = withTimeoutOrNull(MAX_LYRICS_FETCH_MS) {
             val cleanedTitle = LyricsUtils.cleanTitleForSearch(mediaMetadata.title)
-            val enabledProviders = if (songProvider != null) listOf(songProvider) else orderedProviders.filter { it.isEnabled(context) }
+            val enabledProviders = if (songProvider != null) listOf(songProvider) else providers.filter { it.isEnabled(context) }
 
             Timber.tag("LyricsHelper").d("Starting fetch for: $cleanedTitle by ${mediaMetadata.artists.joinToString { it.name }}")
             Timber.tag("LyricsHelper").d("Enabled providers in order: ${enabledProviders.joinToString { it.name }}")
@@ -188,10 +180,7 @@ constructor(
         val allResult = mutableListOf<LyricsResult>()
         currentLyricsJob = CoroutineScope(SupervisorJob()).launch {
             val cleanedTitle = LyricsUtils.cleanTitleForSearch(songTitle)
-            val allProviders = context.dataStore.data
-                .map { preferences -> resolveLyricsProviders(preferences) }
-                .first()
-            val enabledProviders = allProviders.filter { it.isEnabled(context) }
+            val enabledProviders = providers.filter { it.isEnabled(context) }
 
             val otherProviders = enabledProviders.filter { it.name != "LyricsPlus" }
             val lyricsPlusProvider = enabledProviders.find { it.name == "LyricsPlus" }
@@ -242,16 +231,6 @@ constructor(
         }
 
         currentLyricsJob?.join()
-    }
-
-    private fun resolveLyricsProviders(preferences: androidx.datastore.preferences.core.Preferences): List<LyricsProvider> {
-        val providerOrder = preferences[LyricsProviderOrderKey].orEmpty()
-        if (providerOrder.isNotBlank()) {
-            return LyricsProviderRegistry.getOrderedProviders(providerOrder)
-        }
-
-        return LyricsProviderRegistry.getDefaultProviderOrder()
-            .mapNotNull { LyricsProviderRegistry.getProviderByName(it) }
     }
 
     companion object {

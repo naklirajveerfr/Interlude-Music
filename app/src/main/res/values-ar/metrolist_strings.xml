@@ -544,8 +544,6 @@
     <string name="enable_lyricsplus_desc">كلمات متزامنة من مصادر متعددة</string>
     <string name="lyrics_provider_selection">اختيار الموفر</string>
     <string name="lyrics_provider_selection_desc">اختر مزودي كلمات الأغاني المفعلين</string>
-    <string name="lyrics_provider_priority">أولوية مزوّد كلمات الأغاني</string>
-    <string name="lyrics_provider_priority_desc">اسحب لإعادة ترتيب المزودين حسب التفضيل. الموضع الأعلى يعني أولوية أعلى.</string>
     <string name="changelog">سجل التغييرات</string>
     <string name="changelog_empty">لا توجد سجلات تغييرات متاحة</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

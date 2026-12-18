@@ -525,8 +525,6 @@
     <string name="enable_lyricsplus_desc">Synchronisierte Songtexte aus mehreren Quellen</string>
     <string name="lyrics_provider_selection">Auswahl des Anbieters</string>
     <string name="lyrics_provider_selection_desc">Wählen Sie aus, welche Anbieter von Songtexten aktiviert werden sollen</string>
-    <string name="lyrics_provider_priority">Liedtext-Anbieter-Priorität</string>
-    <string name="lyrics_provider_priority_desc">Ziehen, um die Anbieter neu anzuordnen. Höhere Position bedeutet höhere Priorität</string>
     <string name="changelog">Änderungsprotokoll</string>
     <string name="changelog_empty">Kein Änderungsprotokoll verfügbar</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

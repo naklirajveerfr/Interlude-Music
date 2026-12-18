@@ -334,8 +334,6 @@
     <string name="prevent_duplicate_tracks_in_queue_desc">При додаванні треку, який уже є в черзі, він переміститься зі свого попереднього місця, а не дублюватиметься</string>
     <string name="sort_ascending">Сортувати за зростанням</string>
     <string name="sort_descending">Сортувати за спаданням</string>
-    <string name="lyrics_provider_priority">Пріоритет постачальників текстів</string>
-    <string name="lyrics_provider_priority_desc">Перетягуйте постачальників, щоб змінити їхній порядок. Чим вища позиція у списку, тим вищий пріоритет</string>
     <string name="choose_something_below">Виберіть щось із наведеного нижче</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>
     <string name="list_bullet">•</string>

@@ -1,6 +1,7 @@
 package com.metrolist.music.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,12 +30,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.metrolist.music.LocalDatabase
 import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.R
 import com.metrolist.music.constants.ListThumbnailSize
@@ -42,12 +49,14 @@ import com.metrolist.music.constants.ListTitleWeightKey
 import com.metrolist.music.constants.ThumbnailCornerRadius
 import com.metrolist.music.ui.component.GlassTopAppBar
 import com.metrolist.music.ui.component.ListItem
+import com.metrolist.music.ui.component.SongListItem
 import com.metrolist.music.ui.icons.painterResource
 import com.metrolist.music.ui.theme.ListTitleWeight
 import com.metrolist.music.ui.theme.LocalListTitleWeight
 import com.metrolist.music.utils.rememberEnumPreference
 
-private val PreviewSongs =
+// Shown only when there are no songs on the device yet.
+private val PlaceholderSongs =
     listOf(
         "Supreme" to "Shubh",
         "On The Radar Freestyle" to "Drake and Central Cee",
@@ -59,6 +68,12 @@ private val PreviewSongs =
 @Composable
 fun ListTextScreen(navController: NavController) {
     val (weight, onWeightChange) = rememberEnumPreference(ListTitleWeightKey, ListTitleWeight.SEMI_BOLD)
+
+    val database = LocalDatabase.current
+    val previewSongs by remember(database) { database.mostListenedSongsWithCover(4) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    // The tapped row gets the playing highlight, so the ambient light can be seen with each cover.
+    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
 
     Column(
         modifier =
@@ -79,28 +94,43 @@ fun ListTextScreen(navController: NavController) {
         ) {
             CompositionLocalProvider(LocalListTitleWeight provides weight) {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                    PreviewSongs.forEachIndexed { index, (title, artist) ->
-                        ListItem(
-                            title = title,
-                            subtitle = artist,
-                            isActive = index == 0,
-                            thumbnailContent = {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .size(ListThumbnailSize)
-                                            .clip(RoundedCornerShape(ThumbnailCornerRadius))
-                                            .background(MaterialTheme.colorScheme.secondaryContainer),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.music_note),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    )
-                                }
-                            },
-                        )
+                    val songs = previewSongs
+                    if (songs?.isEmpty() == true) {
+                        PlaceholderSongs.forEachIndexed { index, (title, artist) ->
+                            ListItem(
+                                modifier = Modifier.clickable { selectedIndex = index },
+                                title = title,
+                                subtitle = artist,
+                                isActive = index == selectedIndex,
+                                thumbnailContent = {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .size(ListThumbnailSize)
+                                                .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.music_note),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    } else {
+                        songs?.forEachIndexed { index, song ->
+                            SongListItem(
+                                song = song,
+                                modifier = Modifier.fillMaxWidth().clickable { selectedIndex = index },
+                                isActive = index == selectedIndex,
+                                isPlaying = index == selectedIndex,
+                                isSwipeable = false,
+                                showDownloadIcon = false,
+                            )
+                        }
                     }
                 }
             }

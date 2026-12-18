@@ -177,8 +177,6 @@
     <string name="set_quick_picks">Выбраць тып рэкамендацый</string>
     <string name="last_song_listened">На аснове апошняга праслуханага трэка</string>
     <string name="app_language">Мова прыкладання</string>
-    <string name="lyrics_provider_priority">Прыярытэт пастаўшчыкоў тэкстаў</string>
-    <string name="lyrics_provider_priority_desc">Перацягіце, каб змяніць парадак пастаўшчыкоў. Чым вышэйшая пазіцыя, тым вышэйшы прыярытэт</string>
     <string name="experimental_lyrics">Эксперыментальны тэкст</string>
     <string name="experimental_lyrics_desc">Уключыць новы эксперыментальны кампанент тэксту з палепшанай анімацыяй і прадукцыйнасцю</string>
     <string name="experimental_lyrics_beta_title">Эксперыментальная функцыя</string>

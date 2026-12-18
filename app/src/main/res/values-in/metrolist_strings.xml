@@ -516,8 +516,6 @@
     <string name="enable_lyricsplus_desc">Lirik sinkron dari berbagai sumber</string>
     <string name="lyrics_provider_selection">Pilih Penyedia</string>
     <string name="lyrics_provider_selection_desc">Pilih penyedia lirik yang ingin diaktifkan</string>
-    <string name="lyrics_provider_priority">Prioritas penyedia lirik</string>
-    <string name="lyrics_provider_priority_desc">Seret untuk mengurutkan ulang penyedia berdasarkan preferensi. Posisi lebih tinggi berarti prioritas lebih tinggi</string>
     <string name="changelog">Catatan Perubahan</string>
     <string name="changelog_empty">Tidak ada catatan perubahan</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

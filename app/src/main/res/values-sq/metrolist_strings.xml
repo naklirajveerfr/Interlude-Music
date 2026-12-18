@@ -196,8 +196,6 @@
     <string name="skip_silence_desc">Anashkalo pjesët të heshtura të këngëve</string>
     <string name="skip_silence_instant">Kapërceje menjëherë heshtjen</string>
     <string name="app_language">Gjuha e aplikacionit</string>
-    <string name="lyrics_provider_priority">Prioriteti i ofruesit të teksteve</string>
-    <string name="lyrics_provider_priority_desc">Zvarrit për të rirenditur ofruesit sipas preferencës. Pozicioni më i lartë do të thotë prioritet më e lartë</string>
     <string name="experimental_lyrics">Tekste eksperimentale</string>
     <string name="experimental_lyrics_desc">Aktivizo komponentin e ri eksperimental të teksteve të këngëve me animacione dhe performancë të përmirësuar</string>
     <string name="edit_playlist_cover">Redakto kopertinën e listës së luajtjes</string>

@@ -447,6 +447,7 @@ enum class PlayerBackgroundStyle {
     DEFAULT,
     GRADIENT,
     BLUR,
+    NONE,
 }
 
 val TopSize = stringPreferencesKey("topSize")

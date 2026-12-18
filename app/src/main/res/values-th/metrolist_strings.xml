@@ -516,8 +516,6 @@
     <string name="enable_lyricsplus_desc">เนื้อเพลงแบบซิงค์จากหลายแหล่ง</string>
     <string name="lyrics_provider_selection">การเลือกผู้ให้บริการเนื้อเพลง</string>
     <string name="lyrics_provider_selection_desc">เลือกแหล่งที่มาของเนื้อเพลงที่ต้องการเปิดใช้งาน</string>
-    <string name="lyrics_provider_priority">ลำดับความสำคัญของแหล่งเนื้อเพลง</string>
-    <string name="lyrics_provider_priority_desc">ลากเพื่อจัดเรียงลำดับผู้ให้บริการตามความต้องการ ตำแหน่งที่อยู่สูงกว่าจะมีลำดับความสำคัญมากกว่า</string>
     <string name="changelog">บันทึกการเปลี่ยนแปลง</string>
     <string name="changelog_empty">ยังไม่มีบันทึกการเปลี่ยนแปลง</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

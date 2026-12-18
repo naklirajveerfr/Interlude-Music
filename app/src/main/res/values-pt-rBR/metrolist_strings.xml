@@ -518,8 +518,6 @@
     <string name="enable_lyricsplus_desc">Letras sincronizadas de diversas fontes</string>
     <string name="lyrics_provider_selection">Fonte das letras</string>
     <string name="lyrics_provider_selection_desc">Escolha quais fontes de letras serão ativadas</string>
-    <string name="lyrics_provider_priority">Prioridade de provedor de letras</string>
-    <string name="lyrics_provider_priority_desc">Arraste para reordenar provedores por sua preferência. Mais ao topo significa maior prioridade</string>
     <string name="changelog">Novidades</string>
     <string name="changelog_empty">Sem novidades no momento</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

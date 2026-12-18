@@ -237,8 +237,6 @@
     <string name="enable_kugou_desc">歌詞來自酷狗，一個流行的中國音樂平台</string>
     <string name="youtube_music_lyrics_note">注意：當其他歌詞無法使用時，會自動顯示來自 YouTube Music 的歌詞，來源歌詞通常不同步</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">將曲目新增至佇列時，如果該曲目已存在於佇列中，則將其從先前的位置移除</string>
-    <string name="lyrics_provider_priority">歌詞提供者優先權</string>
-    <string name="lyrics_provider_priority_desc">拖曳即可依優先順序重新排列供應商。位置越高，優先權越高</string>
     <string name="remember_shuffle_and_repeat">記住隨機與循環設置</string>
     <string name="remember_shuffle_and_repeat_desc">重啟應用程式時，請記住隨機播放和重複播放模式</string>
     <string name="export_playlist">匯出播放列表</string>

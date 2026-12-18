@@ -110,7 +110,6 @@ val settingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.hide_explicit, R.string.content, R.drawable.language, "settings/content"),
     SettingsSearchEntry(R.string.hide_video_songs, R.string.content, R.drawable.language, "settings/content"),
     SettingsSearchEntry(R.string.hide_youtube_shorts, R.string.content, R.drawable.language, "settings/content"),
-    SettingsSearchEntry(R.string.lyrics_provider_priority, R.string.content, R.drawable.language, "settings/content"),
     SettingsSearchEntry(R.string.lyrics_provider_selection, R.string.content, R.drawable.language, "settings/content"),
     SettingsSearchEntry(R.string.randomize_home_order, R.string.content, R.drawable.language, "settings/content"),
     SettingsSearchEntry(R.string.set_quick_picks, R.string.content, R.drawable.language, "settings/content"),

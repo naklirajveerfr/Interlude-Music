@@ -525,8 +525,6 @@
     <string name="enable_lyricsplus_desc">Синхронизированные тексты из нескольких источников</string>
     <string name="lyrics_provider_selection">Выбор источников</string>
     <string name="lyrics_provider_selection_desc">Выберите, какие источники текстов использовать</string>
-    <string name="lyrics_provider_priority">Приоритет источников текстов</string>
-    <string name="lyrics_provider_priority_desc">Перетащите для изменения порядка. Чем выше источник в списке, тем выше его приоритет</string>
     <string name="changelog">Список изменений</string>
     <string name="changelog_empty">Список изменений недоступен</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

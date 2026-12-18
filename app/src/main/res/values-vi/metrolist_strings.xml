@@ -362,8 +362,6 @@
     <string name="lyrics_provider_selection_desc">Chọn các nguồn cung cấp lời bài hát được kích hoạt</string>
     <string name="prevent_duplicate_tracks_in_queue">Tránh lặp lại bài hát trong hàng</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">Khi thêm một bài hát đã có sẵn trong hàng chờ, bài hát đó sẽ được chuyển từ vị trí cũ sang vị trí mới thay vì được thêm vào lần nữa</string>
-    <string name="lyrics_provider_priority">Ưu tiên nhà cung cấp lời bài hát</string>
-    <string name="lyrics_provider_priority_desc">Kéo để xắp xếp lại nhà cung cấp theo ý muốn. Vị trí càng cao -&gt; Ưu tiên càng cao</string>
     <string name="changelog">Lịch sử cập nhật</string>
     <string name="changelog_empty">Không có lịch sử cập nhật có sẵn</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

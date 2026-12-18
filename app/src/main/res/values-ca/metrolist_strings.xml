@@ -535,8 +535,6 @@
     <string name="enable_lyricsplus_desc">Lletra sincronitzada de diverses fonts</string>
     <string name="lyrics_provider_selection">Selecció de proveïdor</string>
     <string name="lyrics_provider_selection_desc">Tria quins proveïdors de lletres estan permesos</string>
-    <string name="lyrics_provider_priority">Prioritat de proveïdors de lletres</string>
-    <string name="lyrics_provider_priority_desc">Arrastra per ordenar els proveïdors per preferència. Posició elevada -&gt; proritat elevada.</string>
     <string name="changelog">Registre de canvis</string>
     <string name="changelog_empty">Registre de canvis no disponible</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

@@ -222,8 +222,6 @@
     <string name="skip_silence_instant_desc">Прескачайте напред по време на тихи моменти, вместо да ускорявате възпроизвеждането</string>
     <string name="sort_ascending">Сортиране във възходящ ред</string>
     <string name="sort_descending">Сортиране по низходящ ред</string>
-    <string name="lyrics_provider_priority">Приоритет на доставчика на текстове на песни</string>
-    <string name="lyrics_provider_priority_desc">Плъзнете, за да пренаредите доставчиците по предпочитание. По-високата позиция означава по-висок приоритет</string>
     <string name="persistent_shuffle_title">Постоянно разбъркване</string>
     <string name="player_background_solid">Плътен</string>
     <string name="persistent_shuffle_desc">Оставете режима на разбъркване включен, когато възпроизвеждате нови песни или плейлисти</string>

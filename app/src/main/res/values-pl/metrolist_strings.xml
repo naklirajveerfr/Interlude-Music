@@ -327,11 +327,9 @@
     <string name="lyrics_provider_selection_desc">Wybierz, których dostawców tekstów utworów chcesz używać</string>
     <string name="prevent_duplicate_tracks_in_queue">Zapobiegaj duplikatom utworów w kolejce</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">Gdy dodajesz utwór do kolejki, podczas gdy on już w niej jest, zostanie on przesunięty zamiast bycia dodanym ponownie</string>
-    <string name="lyrics_provider_priority_desc">Przeciągnij, aby zmienić kolejność dostawców tekstów utworów. Wyższa pozycja oznacza wyższy priorytet</string>
     <string name="enable_lrclib_desc">Synchronizowana baza danych tekstów utworów tworzona przez społeczność</string>
     <string name="enable_kugou_desc">Pobiera teksty utworów z KuGou, popularnej chińskiej platformy muzycznej</string>
     <string name="youtube_music_lyrics_note">UWAGA: Teksty z YouTube Music będą wyświetlane automatycznie, gdy inne teksty nie są dostępne. Zwykle nie są one synchronizowane</string>
-    <string name="lyrics_provider_priority">Kolejność dostawców tekstów utworów</string>
     <string name="listen_together_server_url">Serwer URL</string>
     <string name="listen_together_username">Nazwa użytkownika</string>
     <string name="listen_together_connected">Połączono</string>

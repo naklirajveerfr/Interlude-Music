@@ -1129,9 +1129,10 @@ fun AppearanceSettings(
             values = availableBackgroundStyles,
             valueText = {
                 when (it) {
-                    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
+                    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.player_background_blurred)
                     PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
                     PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
+                    PlayerBackgroundStyle.NONE -> stringResource(R.string.player_background_none)
                 }
             },
         )
@@ -1640,9 +1641,10 @@ fun AppearanceSettings(
                             description = {
                                 Text(
                                     when (playerBackground) {
-                                        PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
+                                        PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.player_background_blurred)
                                         PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
                                         PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
+                                        PlayerBackgroundStyle.NONE -> stringResource(R.string.player_background_none)
                                     },
                                 )
                             },

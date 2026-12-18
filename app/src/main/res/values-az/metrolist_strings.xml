@@ -166,8 +166,6 @@
     <string name="set_quick_picks">Tez seçimləri təyin edin</string>
     <string name="last_song_listened">Dinlədiyiniz son mahnıya əsasən</string>
     <string name="app_language">Tətbiq dili</string>
-    <string name="lyrics_provider_priority">Mahnı sözləri təchizatçısının prioriteti</string>
-    <string name="lyrics_provider_priority_desc">Provayderlərin ardıcıllığını üstünlüyə görə dəyişmək üçün onları sürüşdürün. Daha yuxarı mövqe daha yüksək prioritet deməkdir</string>
     <string name="experimental_lyrics">Eksperimental sözlər</string>
     <string name="experimental_lyrics_desc">Təkmilləşdirilmiş animasiyalar və məhsuldarlıqla yeni eksperimental mahnı sözləri komponentini aktivləşdirin</string>
     <string name="experimental_lyrics_beta_title">Eksperimental funksiya</string>

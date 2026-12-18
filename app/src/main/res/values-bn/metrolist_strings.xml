@@ -144,7 +144,6 @@
     <string name="seek_backward_dynamic">-%1$d সেকেন্ড পিছনে</string>
     <string name="last_song_listened">আপনার শোনা শেষ গানের উপর ভিত্তি করে</string>
     <string name="app_language">অ্যাপের ভাষা</string>
-    <string name="lyrics_provider_priority_desc">পছন্দ অনুযায়ী সরবরাহকারীদের পুনর্বিন্যাস করতে টেনে আনুন। উপরের অবস্থান মানে উচ্চতর অগ্রাধিকার</string>
     <string name="experimental_lyrics">পরীক্ষামূলক লিরিক্স</string>
     <string name="experimental_lyrics_desc">উন্নত অ্যানিমেশন এবং পারফরম্যান্স সহ নতুন পরীক্ষামূলক লিরিক্স ব্যবস্থাটি সক্রিয় করুন</string>
     <string name="experimental_lyrics_beta_title">পরীক্ষামূলক ফিচার</string>
@@ -574,7 +573,6 @@
     <string name="remove_custom_image">কাস্টম ছবি সরান</string>
     <string name="default_lib_chips">ডিফল্ট লাইব্রেরি চিপ পরিবর্তন করুন</string>
     <string name="set_quick_picks">দ্রুত বাছাই সেট করুন</string>
-    <string name="lyrics_provider_priority">লিরিক্স সরবরাহকারীর অগ্রাধিকার</string>
     <string name="enable_authentication">Authentication চালু করুন</string>
     <string name="persistent_shuffle_title">স্থির শাফেল</string>
     <string name="persistent_shuffle_desc">নতুন গান বা প্লেলিস্ট শুরু করার সময় শাফেল চালু রাখুন</string>

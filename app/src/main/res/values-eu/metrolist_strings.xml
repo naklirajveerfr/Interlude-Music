@@ -239,8 +239,6 @@
     <string name="skip_silence_instant_desc">Aurrera salto egin isiluneetan musikaren abiadura handitu beharrean</string>
     <string name="sort_ascending">Goranzko ordena</string>
     <string name="sort_descending">Beheranzko ordena</string>
-    <string name="lyrics_provider_priority">Hitzen hornitzailearen lehentasuna</string>
-    <string name="lyrics_provider_priority_desc">Arrastatu hornitzaileak lehentasunaren arabera ordenatzeko. Gorago egoteak lehentasun handiagoa esan nahi du</string>
     <string name="experimental_lyrics">Hitz esperimentalak</string>
     <string name="experimental_lyrics_desc">Gaitu animazio eta errendimendu hobea duten hitzen osagai esperimental berria</string>
     <string name="experimental_lyrics_beta_title">Eginbide esperimentala</string>

@@ -808,7 +808,6 @@ class MusicService :
         initializeCast()
 
         // Collecting this flow activates the internal map that updates lyricsProviders in LyricsHelper
-        lyricsHelper.preferred.collectLatest(scope) {}
 
         // 4. Watch for EQ profile changes
         scope.launch {

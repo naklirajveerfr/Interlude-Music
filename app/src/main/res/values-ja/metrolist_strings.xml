@@ -527,8 +527,6 @@
     <string name="enable_lyricsplus_desc">複数のソースの歌詞を提供する提供元です</string>
     <string name="lyrics_provider_selection">歌詞の提供元</string>
     <string name="lyrics_provider_selection_desc">使用する歌詞の提供元を選択します</string>
-    <string name="lyrics_provider_priority">歌詞の提供元の優先順位</string>
-    <string name="lyrics_provider_priority_desc">ドラッグして提供元を並び替えます。上にあるほど優先順位が高くなります</string>
     <string name="changelog">変更履歴</string>
     <string name="changelog_empty">変更履歴はありません</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

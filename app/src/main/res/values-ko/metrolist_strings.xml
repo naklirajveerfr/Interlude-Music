@@ -216,8 +216,6 @@
     <string name="choose_from_library">라이브러리에서 선택</string>
     <string name="remove_custom_image">커스텀 이미지 제거</string>
     <string name="last_song_listened">마지막으로 들은 곡 기준</string>
-    <string name="lyrics_provider_priority">가사 제공자 우선순위</string>
-    <string name="lyrics_provider_priority_desc">가사 제공자를 선호하는 순서대로 드래그하십시오. 상단에 있을수록 우선순위가 높습니다</string>
     <string name="experimental_lyrics">실험실 가사</string>
     <string name="experimental_lyrics_desc">애니메이션과 성능이 향상된 새로운 실험실 가사 기능을 활성화합니다</string>
     <string name="experimental_lyrics_beta_title">실험실 기능</string>

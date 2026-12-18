@@ -278,8 +278,6 @@
     <string name="lyrics_provider_selection_desc">Pasirinkite, kuriuos dainų tekstų tiekėjus įjungti</string>
     <string name="prevent_duplicate_tracks_in_queue">Vengti dainų pasikartojimo eilėje</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">Pridedant dainą į eilę, pašalinti ją iš buvusios vietos, jei ji anksčiau jau buvo eilėje</string>
-    <string name="lyrics_provider_priority">Dainų tekstų tiekėjo pirmenybė</string>
-    <string name="lyrics_provider_priority_desc">Braukite, kad pakeistumėte tiekėjų eilės tvarką pagal pirmenybę. Kuo aukščiau, tuo didesnė pirmenybė.</string>
     <string name="import_online">Įkelti M3U grojaraštį</string>
     <string name="import_csv">Įkelti CSV grojaraštį</string>
     <string name="playlist_add_local_to_synced_note">Svarbu: Vietinių dainų pridėjimas į sinchronizuotus/nuotolinius grojaraščius nėra palaikomas. Bet kuri kita kombinacija yra galima</string>

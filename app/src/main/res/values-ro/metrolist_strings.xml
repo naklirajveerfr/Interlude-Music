@@ -522,8 +522,6 @@
     <string name="enable_lyricsplus_desc">Versuri sincronizate din mai multe surse</string>
     <string name="lyrics_provider_selection">Selecția de furnizori</string>
     <string name="lyrics_provider_selection_desc">Alege ce furnizori de versuri sunt activați</string>
-    <string name="lyrics_provider_priority">Prioritatea furnizorilor de versuri</string>
-    <string name="lyrics_provider_priority_desc">Trage pentru a reordona furnizorii după preferințe. O poziție mai înaltă înseamnă prioritate mai mare</string>
     <string name="changelog">Jurnal de modificări</string>
     <string name="changelog_empty">Niciun jurnal de modificări disponibil</string>
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>

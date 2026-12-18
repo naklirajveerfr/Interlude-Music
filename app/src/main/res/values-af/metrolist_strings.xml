@@ -166,8 +166,6 @@
     <string name="set_quick_picks">Stel vinnige keuses in</string>
     <string name="last_song_listened">Gebaseer op die laaste liedjie waarna jy geluister het</string>
     <string name="app_language">Toep-taal</string>
-    <string name="lyrics_provider_priority">Liriekeverskaffer-prioriteit</string>
-    <string name="lyrics_provider_priority_desc">Sleep om verskaffers volgens voorkeur te herrangskik. Hoër posisie beteken hoër prioriteit</string>
     <string name="experimental_lyrics">Eksperimentele lirieke</string>
     <string name="experimental_lyrics_desc">Aktiveer die nuwe eksperimentele lirieke-komponent met verbeterde animasies en werkverrigting</string>
     <string name="experimental_lyrics_beta_title">Eksperimentele kenmerk</string>

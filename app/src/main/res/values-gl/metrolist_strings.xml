@@ -111,8 +111,6 @@
     <string name="remove_custom_image">Eliminar imaxe personalizada</string>
     <string name="general">Xeral</string>
     <string name="app_language">Idioma da aplicación</string>
-    <string name="lyrics_provider_priority">Prioridade do provedor de letras</string>
-    <string name="lyrics_provider_priority_desc">Arrastrar para reordenar os provedores por preferencia. A posición máis alta significa maior prioridade</string>
     <string name="experimental_lyrics">Letras experimentais</string>
     <string name="proxy_password">Contrasinal de proxy</string>
     <string name="enable_authentication">Activar autenticación</string>
