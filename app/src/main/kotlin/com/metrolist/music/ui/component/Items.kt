@@ -366,7 +366,7 @@ inline fun ListItem(
             modifier // playing highlight
                 .height(ListItemHeight)
                 .padding(horizontal = 8.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(11.dp))
                 .then(
                     if (isSelected == true) {
                         Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
@@ -386,7 +386,7 @@ inline fun ListItem(
                                 Brush.horizontalGradient(
                                     listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.1f), Color.Transparent),
                                 ),
-                                RoundedCornerShape(16.dp),
+                                RoundedCornerShape(11.dp),
                             )
                     } else {
                         val glow = MaterialTheme.colorScheme.primary
@@ -404,7 +404,7 @@ inline fun ListItem(
             modifier // inactive selected
                 .height(ListItemHeight)
                 .padding(horizontal = 8.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(11.dp))
                 .background(color = MaterialTheme.colorScheme.inversePrimary.copy(alpha = 0.4f))
         } else {
             modifier // default
@@ -1220,7 +1220,7 @@ fun MediaMetadataListItem(
                     )
                     append(base)
                     if (mediaMetadata.suggestedBy != null && base.isNotEmpty()) {
-                        append(" • ")
+                        append(" Ã¢â‚¬Â¢ ")
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
                             append(mediaMetadata.suggestedBy)
                         }
