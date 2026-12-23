@@ -238,6 +238,8 @@ fun BottomSheetPlayer(
     navController: NavController,
     modifier: Modifier = Modifier,
     pureBlack: Boolean,
+    // A look-only copy for the Player Configuration page: it leaves the window, back button, focus and queue alone.
+    isPreview: Boolean = false,
 ) {
     val context = LocalContext.current
     val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -319,7 +321,7 @@ fun BottomSheetPlayer(
 
     DisposableEffect(playerBackground, state.isExpanded, useDarkTheme, keepScreenOn, isFullScreen, hideStatusBarOnFullscreen) {
         val window = (context as? android.app.Activity)?.window
-        if (window != null && state.isExpanded) {
+        if (window != null && state.isExpanded && !isPreview) {
             val insetsController = WindowCompat.getInsetsController(window, window.decorView)
 
             when (playerBackground) {
@@ -347,7 +349,7 @@ fun BottomSheetPlayer(
         }
 
         onDispose {
-            if (window != null) {
+            if (window != null && !isPreview) {
                 val insetsController = WindowCompat.getInsetsController(window, window.decorView)
                 insetsController.isAppearanceLightStatusBars = !useDarkTheme
                 insetsController.show(WindowInsetsCompat.Type.statusBars())
@@ -356,7 +358,7 @@ fun BottomSheetPlayer(
         }
     }
 
-    BackHandler(enabled = state.isExpanded) {
+    BackHandler(enabled = state.isExpanded && !isPreview) {
         state.collapseSoft()
     }
 
@@ -406,7 +408,7 @@ fun BottomSheetPlayer(
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(state.isExpanded) {
-        if (state.isExpanded) {
+        if (state.isExpanded && !isPreview) {
             delay(100)
             try {
                 focusRequester.requestFocus()
@@ -457,7 +459,7 @@ fun BottomSheetPlayer(
     }
     val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
 
-    if (!canSkipNext && automix.isNotEmpty()) {
+    if (!isPreview && !canSkipNext && automix.isNotEmpty()) {
         playerConnection.service.addToQueueAutomix(automix[0], 0)
     }
 
@@ -995,6 +997,7 @@ fun BottomSheetPlayer(
     BottomSheet(
         state = state,
         modifier = modifier,
+        backEnabled = !isPreview,
         background = {
             Box(
                 modifier =

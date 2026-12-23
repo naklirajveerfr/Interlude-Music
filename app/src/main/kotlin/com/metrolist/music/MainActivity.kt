@@ -220,6 +220,7 @@ import com.metrolist.music.ui.component.rememberBottomSheetState
 import com.metrolist.music.ui.component.shimmer.ShimmerTheme
 import com.metrolist.music.ui.menu.YouTubeSongMenu
 import com.metrolist.music.ui.player.BottomSheetPlayer
+import com.metrolist.music.ui.screens.settings.PlayerConfigurationRoute
 import com.metrolist.music.ui.screens.OnboardingOverlay
 import com.metrolist.music.ui.screens.Screens
 import com.metrolist.music.ui.screens.isOnboardingNeeded
@@ -904,6 +905,9 @@ class MainActivity : FragmentActivity() {
                             currentRoute!!.startsWith("search/")
                     }
 
+                // Full-screen pages that bring their own player and no navigation bar.
+                val hidesPlayerAndNav = currentRoute == "wrapped" || currentRoute == PlayerConfigurationRoute
+
                 val isLandscape = configuration.containerDpSize.width > configuration.containerDpSize.height
                 val isTablet = configuration.containerDpSize.width >= 600.dp
 
@@ -1314,7 +1318,7 @@ class MainActivity : FragmentActivity() {
                             // Pre-calculate values for graphicsLayer to avoid reading state during composition
                             val navBarTotalHeight = bottomInset + NavigationBarHeight
 
-                            if (!showRail && currentRoute != "wrapped") {
+                            if (!showRail && !hidesPlayerAndNav) {
                                 Box {
                                     if (activePlayerConnection != null) {
                                         BottomSheetPlayer(
@@ -1387,7 +1391,7 @@ class MainActivity : FragmentActivity() {
                                     )
                                 }
                             } else {
-                                if (currentRoute != "wrapped") {
+                                if (!hidesPlayerAndNav) {
                                     if (activePlayerConnection != null) {
                                         BottomSheetPlayer(
                                             state = playerBottomSheetState,
@@ -1454,7 +1458,7 @@ class MainActivity : FragmentActivity() {
                                     }
                                 }
 
-                            if (showRail && currentRoute != "wrapped") {
+                            if (showRail && !hidesPlayerAndNav) {
                                 AppNavigationRail(
                                     navigationItems = navigationItems,
                                     currentRoute = currentRoute,

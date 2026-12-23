@@ -46,6 +46,8 @@ import com.metrolist.music.ui.screens.search.OnlineSearchResult
 import com.metrolist.music.ui.screens.search.SearchScreen
 import com.metrolist.music.ui.screens.settings.AboutScreen
 import com.metrolist.music.ui.screens.settings.AccountSettingsScreen
+import com.metrolist.music.ui.screens.settings.PlayerConfigurationRoute
+import com.metrolist.music.ui.screens.settings.PlayerConfigurationScreen
 import com.metrolist.music.ui.screens.settings.SpeedDialCustomizeScreen
 import com.metrolist.music.ui.screens.settings.SupportScreen
 import com.metrolist.music.ui.screens.settings.AiSettings
@@ -391,6 +393,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("settings/appearance/list_text") {
         ListTextScreen(navController)
+    }
+
+    composable(PlayerConfigurationRoute) {
+        PlayerConfigurationScreen(navController)
     }
 
     composable("settings/appearance/theme") {

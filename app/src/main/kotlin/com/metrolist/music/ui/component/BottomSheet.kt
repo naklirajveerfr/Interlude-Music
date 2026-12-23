@@ -66,6 +66,7 @@ fun BottomSheet(
     collapsedContent: @Composable BoxScope.() -> Unit,
     isExpandable: Boolean = true,
     collapsedClickable: Boolean = true,
+    backEnabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -132,7 +133,7 @@ fun BottomSheet(
                 clip = true
             }
     ) {
-        if (!state.isCollapsed && !restingCollapsed && !state.isDismissed) {
+        if (backEnabled && !state.isCollapsed && !restingCollapsed && !state.isDismissed) {
             PredictiveBackHandler { progress ->
                 val initialValue = state.value
                 try {

@@ -1193,4 +1193,21 @@
     <string name="weight_semi_bold">Semi bold</string>
     <string name="weight_bold">Bold</string>
     <string name="weight_extra_bold">Extra bold</string>
+    <string name="player_configuration">Player Configuration</string>
+    <string name="player_configuration_desc">Player style, buttons, slider and background with a live preview</string>
+    <string name="player_config_tab_player">Player</string>
+    <string name="player_config_tab_buttons">Buttons</string>
+    <string name="player_config_tab_slider">Slider</string>
+    <string name="player_config_tab_background">Background</string>
+    <string name="player_config_tab_other">Other</string>
+    <string name="player_config_title_player">Player style</string>
+    <string name="player_config_title_buttons">Player buttons</string>
+    <string name="player_config_title_slider">Player slider</string>
+    <string name="player_config_title_background">Player background</string>
+    <string name="player_config_title_other">Other player settings</string>
+    <string name="player_config_button_shape">Button shape</string>
+    <string name="player_config_blur_level">Blur</string>
+    <string name="player_config_blur_opacity">Opacity</string>
+    <string name="player_config_unavailable">Not available for the %1$s player</string>
+    <string name="player_config_preview_empty">Play a song to see your player here</string>
 </resources>

@@ -33,8 +33,10 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.metrolist.music.canvas.CanvasRepository
 import com.metrolist.music.canvas.CanvasSource
+import com.metrolist.music.canvas.CanvasVideoCache
 import com.metrolist.music.canvas.SpotifyCanvas
 import com.metrolist.music.constants.CanvasEnabledKey
 import com.metrolist.music.constants.CanvasSourceKey
@@ -68,7 +70,9 @@ fun CanvasVideo(
     val textureView = remember(url) { TextureView(context) }
 
     val exoPlayer = remember(url) {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(CanvasVideoCache.dataSourceFactory(context)))
+            .build().apply {
             trackSelectionParameters = trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
                 .setForceHighestSupportedBitrate(true)
