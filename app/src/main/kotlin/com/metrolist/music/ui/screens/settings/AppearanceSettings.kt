@@ -1270,23 +1270,21 @@ fun AppearanceSettings(
 
         Spacer(modifier = Modifier.height(27.dp))
 
-        Material3SettingsGroup(
-            title = stringResource(R.string.player),
-            items =
-                listOf(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.smartphone),
-                        title = { Text(stringResource(R.string.player_configuration)) },
-                        description = { Text(stringResource(R.string.player_configuration_desc)) },
-                        onClick = { navController.navigate(PlayerConfigurationRoute) },
-                    ),
-                ),
+        Text(
+            text = stringResource(R.string.player),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 8.dp, top = 8.dp),
+        )
+        PlayerConfigurationCard(
+            style = playerStyle,
+            background = playerBackground,
+            onClick = { navController.navigate(PlayerConfigurationRoute) },
         )
 
-        Spacer(modifier = Modifier.height(27.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Material3SettingsGroup(
-            title = stringResource(R.string.canvas),
             items = buildList {
                 add(
                     Material3SettingsItem(

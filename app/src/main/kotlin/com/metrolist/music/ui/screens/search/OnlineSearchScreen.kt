@@ -102,9 +102,26 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime
+import kotlin.random.Random
 
 private const val SUGGESTION_GAP_HOURS = 12L
+private const val SUGGESTION_COUNT = 8
+private const val SUGGESTION_POOL = 60
+
+/**
+ * Picks this window's suggestions from the most played songs. The pool is split in two halves that
+ * take turns, so a song shown in one 12 hour window sits out the next if there are enough songs.
+ */
+private fun rotateSuggestions(
+    pool: List<Song>,
+    window: Long,
+): List<Song> {
+    val (turn, rest) = pool.partition { Math.floorMod(it.id.hashCode(), 2) == Math.floorMod(window, 2L).toInt() }
+    val order = { song: Song -> Random(window * 31 + song.id.hashCode()).nextInt() }
+    return (turn.sortedBy(order) + rest.sortedBy(order)).take(SUGGESTION_COUNT)
+}
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -133,7 +150,16 @@ fun OnlineSearchScreen(
     val recentRowState = rememberLazyListState()
     // The cutoff is worked out again each time collection restarts, e.g. when the app is reopened.
     val suggestedSongs by remember {
-        flow { emitAll(database.suggestedSongs(LocalDateTime.now().minusHours(SUGGESTION_GAP_HOURS))) }
+        flow {
+            val now = LocalDateTime.now()
+            // Changes at midnight and at noon.
+            val window = now.toLocalDate().toEpochDay() * 2 + now.hour / 12
+            emitAll(
+                database
+                    .suggestedSongs(now.minusHours(SUGGESTION_GAP_HOURS), SUGGESTION_POOL)
+                    .map { rotateSuggestions(it, window) },
+            )
+        }
     }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     LaunchedEffect(recentSongs.firstOrNull()?.id) {

@@ -113,7 +113,7 @@
     <string name="player_background_blur">Blur</string>
     <string name="player_background_blurred">Frosted</string>
     <string name="player_background_none">None</string>
-    <string name="player_background_ambient">Ambient light</string>
+    <string name="player_background_ambient">Ambient</string>
     <string name="ambient_light_size">Light size</string>
     <string name="ambient_light_brightness">Brightness</string>
     <string name="ambient_light_saturation">Colour strength</string>
@@ -1200,6 +1200,7 @@
     <string name="weight_extra_bold">Extra bold</string>
     <string name="player_configuration">Player Configuration</string>
     <string name="player_configuration_desc">Player style, buttons, slider and background with a live preview</string>
+    <string name="player_configuration_card_subtitle">Change the look of your player</string>
     <string name="player_config_tab_player">Player</string>
     <string name="player_config_tab_buttons">Buttons</string>
     <string name="player_config_tab_slider">Slider</string>

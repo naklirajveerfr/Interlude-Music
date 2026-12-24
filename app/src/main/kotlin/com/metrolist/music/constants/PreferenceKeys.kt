@@ -447,8 +447,8 @@ enum class PlayerBackgroundStyle {
     DEFAULT,
     GRADIENT,
     BLUR,
-    NONE,
     AMBIENT,
+    NONE,
 }
 
 val AmbientLightSizeKey = floatPreferencesKey("ambientLightSize")
