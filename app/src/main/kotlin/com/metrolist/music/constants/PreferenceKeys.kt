@@ -448,7 +448,13 @@ enum class PlayerBackgroundStyle {
     GRADIENT,
     BLUR,
     NONE,
+    AMBIENT,
 }
+
+val AmbientLightSizeKey = floatPreferencesKey("ambientLightSize")
+val AmbientLightBrightnessKey = floatPreferencesKey("ambientLightBrightness")
+val AmbientLightSaturationKey = floatPreferencesKey("ambientLightSaturation")
+val AmbientLightBreathingKey = booleanPreferencesKey("ambientLightBreathing")
 
 val TopSize = stringPreferencesKey("topSize")
 val HistoryDuration = floatPreferencesKey("historyDuration")

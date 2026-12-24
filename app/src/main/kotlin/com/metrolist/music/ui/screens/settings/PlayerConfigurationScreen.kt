@@ -1,5 +1,12 @@
 package com.metrolist.music.ui.screens.settings
 
+import com.metrolist.music.ui.player.AMBIENT_SATURATION_DEFAULT
+import com.metrolist.music.ui.player.AMBIENT_BRIGHTNESS_DEFAULT
+import com.metrolist.music.ui.player.AMBIENT_SIZE_DEFAULT
+import com.metrolist.music.constants.AmbientLightBreathingKey
+import com.metrolist.music.constants.AmbientLightSaturationKey
+import com.metrolist.music.constants.AmbientLightBrightnessKey
+import com.metrolist.music.constants.AmbientLightSizeKey
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -26,11 +33,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -69,6 +76,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -85,6 +93,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -138,10 +147,6 @@ const val PlayerConfigurationRoute = "settings/appearance/player_config"
 private val BarHeight = 84.dp
 private val PanelCorner = 32.dp
 private val FrameCorner = 36.dp
-
-// The preview is laid out as a 20:9 phone screen at this size, then scaled to fit the space available.
-private val FrameDesignWidth = 360.dp
-private val FrameDesignHeight = 800.dp
 
 // Opens with a little overshoot so the container settles, closes without bouncing.
 private val OpenSpring = spring<Float>(dampingRatio = 0.86f, stiffness = 380f)
@@ -328,11 +333,12 @@ fun PlayerConfigurationScreen(navController: NavController) {
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
+                    // Plain padding, so the insets are not consumed: the player inside needs them as usual.
+                    .padding(WindowInsets.statusBars.asPaddingValues())
+                    .padding(WindowInsets.navigationBars.asPaddingValues())
                     // Floats clear of the top and bottom edges, a little smaller than full width.
                     .padding(top = 24.dp, start = 34.dp, end = 34.dp, bottom = 18.dp),
-            onOrigin = { frameOrigin = it },
+            onFramePositioned = { frameOrigin = it },
         )
 
         ConfigPanel(
@@ -458,14 +464,15 @@ fun PlayerConfigurationScreen(navController: NavController) {
 }
 
 /**
- * The live preview: the real player, expanded, in a rounded frame. It follows every player setting,
- * and a shield on top swallows touches so it only ever shows.
+ * The live preview: the real player, expanded, in a rounded frame shaped like the screen. The player is
+ * laid out at full screen size and then scaled down, so it looks exactly like the real one, only smaller.
+ * It follows every player setting, and a shield on top swallows touches so it only ever shows.
  */
 @Composable
 private fun PlayerFrame(
     navController: NavController,
     backdrop: GraphicsLayer,
-    onOrigin: (Offset) -> Unit,
+    onFramePositioned: (Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -477,16 +484,14 @@ private fun PlayerFrame(
     val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = true)
     val useDarkTheme = if (darkMode == DarkMode.AUTO) isSystemInDarkTheme() else darkMode == DarkMode.ON
 
+    val screen = LocalWindowInfo.current.containerSize
+    val screenHeight = with(LocalDensity.current) { screen.height.toDp() }
     val shape = RoundedCornerShape(FrameCorner)
-    BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
-        // A 20:9 phone screen, as large as the space allows.
-        val frameWidth = minOf(maxWidth, maxHeight * (FrameDesignWidth / FrameDesignHeight))
-        val frameHeight = frameWidth * (FrameDesignHeight / FrameDesignWidth)
-        val scale = frameWidth / FrameDesignWidth
+    Box(modifier, contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(frameWidth, frameHeight)
-                .onGloballyPositioned { onOrigin(it.positionInRoot()) }
+                .aspectRatio(screen.width.toFloat() / screen.height.coerceAtLeast(1))
+                .onGloballyPositioned { onFramePositioned(it.positionInRoot()) }
                 .clip(shape)
                 .background(Color.Black)
                 .drawWithContent {
@@ -495,18 +500,23 @@ private fun PlayerFrame(
                 }.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape),
         ) {
             if (hasSong) {
-                // The player is laid out at full phone size and scaled down, so every element fits the frame.
-                BoxWithConstraints(
+                Box(
                     Modifier
-                        .requiredSize(FrameDesignWidth, FrameDesignHeight)
-                        .align(Alignment.Center)
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
+                        .fillMaxSize()
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(Constraints.fixed(screen.width, screen.height))
+                            val scale = constraints.maxWidth / screen.width.coerceAtLeast(1).toFloat()
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                placeable.placeWithLayer(0, 0) {
+                                    scaleX = scale
+                                    scaleY = scale
+                                    transformOrigin = TransformOrigin(0f, 0f)
+                                }
+                            }
                         },
                 ) {
                     BottomSheetPlayer(
-                        state = rememberExpandedSheetState(maxHeight),
+                        state = rememberExpandedSheetState(screenHeight),
                         navController = navController,
                         pureBlack = pureBlackEnabled && useDarkTheme,
                         isPreview = true,
@@ -1049,6 +1059,7 @@ private fun BackgroundTab(
                             PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
                             PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
                             PlayerBackgroundStyle.NONE -> stringResource(R.string.player_background_none)
+                            PlayerBackgroundStyle.AMBIENT -> stringResource(R.string.player_background_ambient)
                         }
                 },
         selected = background,
@@ -1074,6 +1085,53 @@ private fun BackgroundTab(
                 onValueChange = onBlurOpacityChange,
             )
         }
+    }
+    AnimatedVisibility(visible = background == PlayerBackgroundStyle.AMBIENT) {
+        AmbientLightOptions(enabled)
+    }
+}
+
+@Composable
+private fun AmbientLightOptions(enabled: Boolean) {
+    val (size, onSizeChange) = rememberPreference(AmbientLightSizeKey, defaultValue = AMBIENT_SIZE_DEFAULT)
+    val (brightness, onBrightnessChange) =
+        rememberPreference(AmbientLightBrightnessKey, defaultValue = AMBIENT_BRIGHTNESS_DEFAULT)
+    val (saturation, onSaturationChange) =
+        rememberPreference(AmbientLightSaturationKey, defaultValue = AMBIENT_SATURATION_DEFAULT)
+    val (breathing, onBreathingChange) = rememberPreference(AmbientLightBreathingKey, defaultValue = false)
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LivePrefSlider(
+            label = stringResource(R.string.ambient_light_size),
+            valueText = { "${(it * 100).roundToInt()}%" },
+            value = size,
+            valueRange = 0.2f..1.5f,
+            enabled = enabled,
+            onValueChange = onSizeChange,
+        )
+        LivePrefSlider(
+            label = stringResource(R.string.ambient_light_brightness),
+            valueText = { "${(it * 100).roundToInt()}%" },
+            value = brightness,
+            valueRange = 0.1f..1f,
+            enabled = enabled,
+            onValueChange = onBrightnessChange,
+        )
+        LivePrefSlider(
+            label = stringResource(R.string.ambient_light_saturation),
+            valueText = { "${(it * 100).roundToInt()}%" },
+            value = saturation,
+            valueRange = 0f..2f,
+            enabled = enabled,
+            onValueChange = onSaturationChange,
+        )
+        SwitchRow(
+            title = stringResource(R.string.ambient_light_breathing),
+            description = null,
+            checked = breathing,
+            enabled = enabled,
+            onCheckedChange = onBreathingChange,
+        )
     }
 }
 

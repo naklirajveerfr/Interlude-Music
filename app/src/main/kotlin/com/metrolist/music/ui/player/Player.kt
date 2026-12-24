@@ -5,6 +5,7 @@
 
 package com.metrolist.music.ui.player
 
+import androidx.compose.runtime.CompositionLocalProvider
 import com.metrolist.music.playback.queues.PlayingFrom
 import com.metrolist.music.ui.theme.LocalFrostedUi
 import com.metrolist.music.ui.theme.glass
@@ -241,6 +242,22 @@ fun BottomSheetPlayer(
     // A look-only copy for the Player Configuration page: it leaves the window, back button, focus and queue alone.
     isPreview: Boolean = false,
 ) {
+    // Lets the ambient light background find the cover, wherever the player style puts it.
+    CompositionLocalProvider(LocalCoverAnchor provides remember { CoverAnchor() }) {
+        PlayerSheet(state, navController, modifier, pureBlack, isPreview)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerSheet(
+    state: BottomSheetState,
+    navController: NavController,
+    modifier: Modifier = Modifier,
+    pureBlack: Boolean,
+    // A look-only copy for the Player Configuration page: it leaves the window, back button, focus and queue alone.
+    isPreview: Boolean = false,
+) {
     val context = LocalContext.current
     val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val menuState = LocalMenuState.current
@@ -310,7 +327,7 @@ fun BottomSheetPlayer(
     val shouldUseDarkButtonColors =
         remember(playerBackground, useDarkTheme) {
             when (playerBackground) {
-                PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.NONE -> true
+                PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.NONE, PlayerBackgroundStyle.AMBIENT -> true
                 PlayerBackgroundStyle.DEFAULT -> useDarkTheme
             }
         }
@@ -325,7 +342,7 @@ fun BottomSheetPlayer(
             val insetsController = WindowCompat.getInsetsController(window, window.decorView)
 
             when (playerBackground) {
-                PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.NONE -> {
+                PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.NONE, PlayerBackgroundStyle.AMBIENT -> {
                     insetsController.isAppearanceLightStatusBars = false
                 }
 
@@ -520,6 +537,7 @@ fun BottomSheetPlayer(
                 PlayerBackgroundStyle.BLUR -> Color.White
                 PlayerBackgroundStyle.GRADIENT -> Color.White
                 PlayerBackgroundStyle.NONE -> Color.White
+                PlayerBackgroundStyle.AMBIENT -> Color.White
             },
         label = "TextBackgroundColor",
     )
@@ -531,6 +549,7 @@ fun BottomSheetPlayer(
                 PlayerBackgroundStyle.BLUR -> Color.Black
                 PlayerBackgroundStyle.GRADIENT -> Color.Black
                 PlayerBackgroundStyle.NONE -> Color.Black
+                PlayerBackgroundStyle.AMBIENT -> Color.Black
             },
         label = "icBackgroundColor",
     )
@@ -539,7 +558,8 @@ fun BottomSheetPlayer(
         when {
             playerBackground == PlayerBackgroundStyle.BLUR ||
                 playerBackground == PlayerBackgroundStyle.GRADIENT ||
-                playerBackground == PlayerBackgroundStyle.NONE -> {
+                playerBackground == PlayerBackgroundStyle.NONE ||
+                playerBackground == PlayerBackgroundStyle.AMBIENT -> {
                 when (playerButtonsStyle) {
                     PlayerButtonsStyle.DEFAULT -> {
                         Pair(Color.White, Color.Black)
@@ -593,7 +613,8 @@ fun BottomSheetPlayer(
         when {
             playerBackground == PlayerBackgroundStyle.BLUR ||
                 playerBackground == PlayerBackgroundStyle.GRADIENT ||
-                playerBackground == PlayerBackgroundStyle.NONE -> {
+                playerBackground == PlayerBackgroundStyle.NONE ||
+                playerBackground == PlayerBackgroundStyle.AMBIENT -> {
                 when (playerButtonsStyle) {
                     PlayerButtonsStyle.DEFAULT -> {
                         Pair(
@@ -977,7 +998,7 @@ fun BottomSheetPlayer(
 
     val bottomSheetBackgroundColor =
         when (playerBackground) {
-            PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.NONE -> {
+            PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.NONE, PlayerBackgroundStyle.AMBIENT -> {
                 MaterialTheme.colorScheme.surfaceContainer
             }
 
@@ -1086,6 +1107,13 @@ fun BottomSheetPlayer(
 
                     PlayerBackgroundStyle.NONE -> {
                         Box(Modifier.fillMaxSize().background(Color.Black))
+                    }
+
+                    PlayerBackgroundStyle.AMBIENT -> {
+                        AmbientCoverLight(
+                            artworkUrl = mediaMetadata?.thumbnailUrl,
+                            modifier = Modifier.fillMaxSize().background(Color.Black),
+                        )
                     }
 
                     else -> {

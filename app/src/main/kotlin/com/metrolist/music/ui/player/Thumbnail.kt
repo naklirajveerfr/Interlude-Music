@@ -196,6 +196,7 @@ private fun getTextColor(playerBackground: PlayerBackgroundStyle): Color {
         PlayerBackgroundStyle.BLUR -> Color.White
         PlayerBackgroundStyle.GRADIENT -> Color.White
         PlayerBackgroundStyle.NONE -> Color.White
+        PlayerBackgroundStyle.AMBIENT -> Color.White
     }
 }
 
@@ -626,6 +627,7 @@ private fun ThumbnailItem(
         Box(
             modifier = Modifier
                 .size(dimensions.thumbnailSize)
+                .ambientLightCover(item.mediaId == currentMediaId)
                 .clip(RoundedCornerShape(dimensions.cornerRadius))
         ) {
             if (hidePlayerThumbnail) {

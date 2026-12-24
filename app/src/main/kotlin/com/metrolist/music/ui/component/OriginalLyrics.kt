@@ -478,7 +478,7 @@ fun OriginalLyrics(
                 MaterialTheme.colorScheme.primary
             }
 
-            PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.NONE -> {
+            PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.NONE, PlayerBackgroundStyle.AMBIENT -> {
                 // For blur/gradient backgrounds, always use light colors regardless of theme
                 Color.White
             }
