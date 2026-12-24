@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -137,6 +138,10 @@ const val PlayerConfigurationRoute = "settings/appearance/player_config"
 private val BarHeight = 84.dp
 private val PanelCorner = 32.dp
 private val FrameCorner = 36.dp
+
+// The preview is laid out as a 20:9 phone screen at this size, then scaled to fit the space available.
+private val FrameDesignWidth = 360.dp
+private val FrameDesignHeight = 800.dp
 
 // Opens with a little overshoot so the container settles, closes without bouncing.
 private val OpenSpring = spring<Float>(dampingRatio = 0.86f, stiffness = 380f)
@@ -326,8 +331,8 @@ fun PlayerConfigurationScreen(navController: NavController) {
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     // Floats clear of the top and bottom edges, a little smaller than full width.
-                    .padding(top = 24.dp, start = 34.dp, end = 34.dp, bottom = 18.dp)
-                    .onGloballyPositioned { frameOrigin = it.positionInRoot() },
+                    .padding(top = 24.dp, start = 34.dp, end = 34.dp, bottom = 18.dp),
+            onOrigin = { frameOrigin = it },
         )
 
         ConfigPanel(
@@ -460,6 +465,7 @@ fun PlayerConfigurationScreen(navController: NavController) {
 private fun PlayerFrame(
     navController: NavController,
     backdrop: GraphicsLayer,
+    onOrigin: (Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -472,55 +478,74 @@ private fun PlayerFrame(
     val useDarkTheme = if (darkMode == DarkMode.AUTO) isSystemInDarkTheme() else darkMode == DarkMode.ON
 
     val shape = RoundedCornerShape(FrameCorner)
-    BoxWithConstraints(
-        modifier
-            .clip(shape)
-            .background(Color.Black)
-            .drawWithContent {
-                backdrop.record { this@drawWithContent.drawContent() }
-                drawLayer(backdrop)
-            }.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape),
-    ) {
-        if (hasSong) {
-            BottomSheetPlayer(
-                state = rememberExpandedSheetState(maxHeight),
-                navController = navController,
-                pureBlack = pureBlackEnabled && useDarkTheme,
-                isPreview = true,
-            )
-        } else {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.music_note),
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.5f),
-                    modifier = Modifier.size(40.dp),
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.player_config_preview_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.6f),
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-
+    BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
+        // A 20:9 phone screen, as large as the space allows.
+        val frameWidth = minOf(maxWidth, maxHeight * (FrameDesignWidth / FrameDesignHeight))
+        val frameHeight = frameWidth * (FrameDesignHeight / FrameDesignWidth)
+        val scale = frameWidth / FrameDesignWidth
         Box(
             Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            awaitPointerEvent().changes.forEach { it.consume() }
+                .size(frameWidth, frameHeight)
+                .onGloballyPositioned { onOrigin(it.positionInRoot()) }
+                .clip(shape)
+                .background(Color.Black)
+                .drawWithContent {
+                    backdrop.record { this@drawWithContent.drawContent() }
+                    drawLayer(backdrop)
+                }.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape),
+        ) {
+            if (hasSong) {
+                // The player is laid out at full phone size and scaled down, so every element fits the frame.
+                BoxWithConstraints(
+                    Modifier
+                        .requiredSize(FrameDesignWidth, FrameDesignHeight)
+                        .align(Alignment.Center)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        },
+                ) {
+                    BottomSheetPlayer(
+                        state = rememberExpandedSheetState(maxHeight),
+                        navController = navController,
+                        pureBlack = pureBlackEnabled && useDarkTheme,
+                        isPreview = true,
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.music_note),
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.5f),
+                        modifier = Modifier.size(40.dp),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.player_config_preview_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.6f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent().changes.forEach { it.consume() }
+                            }
                         }
-                    }
-                },
-        )
+                    },
+            )
+        }
     }
 }
 
