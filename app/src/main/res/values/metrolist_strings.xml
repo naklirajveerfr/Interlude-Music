@@ -1055,6 +1055,7 @@
     <string name="stream_source_web_creator_desc">Creator web client.</string>
 
     <string name="onboarding_welcome">Welcome to Interlude</string>
+    <string name="onboarding_tagline">Ad-free Music Listening Experience</string>
     <string name="onboarding_sign_in_google">Sign in with Google</string>
     <string name="onboarding_sign_in_token">Sign in with login token</string>
     <string name="onboarding_do_it_later">I\'ll do it later</string>

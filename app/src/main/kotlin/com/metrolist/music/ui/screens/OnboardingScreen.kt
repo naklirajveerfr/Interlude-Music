@@ -8,6 +8,7 @@
 package com.metrolist.music.ui.screens
 
 import android.content.Context
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -72,6 +73,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.Image
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -109,6 +118,16 @@ private const val STAGE_CUSTOMISE = 4
 
 private val BUTTON_SPACING = 12.dp
 private val LATER_SLOT_HEIGHT = 40.dp
+
+private val WelcomeColors =
+    darkColorScheme(
+        primary = Color.White,
+        onPrimary = Color.Black,
+        secondaryContainer = Color(0xFF1F1F1F),
+        onSecondaryContainer = Color.White,
+        surface = Color.Black,
+        onSurface = Color.White,
+    )
 
 private const val ARTISTS_TO_FOLLOW = 5
 private const val LOADING_MIN_MS = 1500L
@@ -263,15 +282,41 @@ private fun WelcomeStage(
         label = "extra_buttons_alpha",
     )
 
-    Box(Modifier.fillMaxSize().systemBarsPadding()) {
+    // The welcome screen is always black, so the system bar icons have to be light.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.context as? Activity)?.window
+        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        val lightStatusBars = bars?.isAppearanceLightStatusBars ?: false
+        val lightNavigationBars = bars?.isAppearanceLightNavigationBars ?: false
+        bars?.isAppearanceLightStatusBars = false
+        bars?.isAppearanceLightNavigationBars = false
+        onDispose {
+            bars?.isAppearanceLightStatusBars = lightStatusBars
+            bars?.isAppearanceLightNavigationBars = lightNavigationBars
+        }
+    }
+
+    MaterialTheme(colorScheme = WelcomeColors) {
+    Box(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
         Column(
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                painter = painterResource(R.drawable.app_logo),
-                contentDescription = null,
-                modifier = Modifier.size(100.dp),
+            Image(
+                painter = painterResource(R.drawable.interlude_wordmark),
+                contentDescription = stringResource(R.string.interlude_title),
+                colorFilter = ColorFilter.tint(Color.White),
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth(0.8f),
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.onboarding_tagline),
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp),
             )
         }
 
@@ -341,6 +386,7 @@ private fun WelcomeStage(
                 )
             }
         }
+    }
     }
 
     if (showTokenDialog) {
