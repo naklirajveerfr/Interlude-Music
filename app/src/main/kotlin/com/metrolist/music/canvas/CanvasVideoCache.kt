@@ -21,7 +21,10 @@ import java.io.File
  */
 object CanvasVideoCache {
     private const val TAG = "Canvas"
-    private const val MAX_BYTES = 256L * 1024 * 1024
+    private const val DEFAULT_MAX_BYTES = 256L * 1024 * 1024
+
+    @Volatile
+    var MAX_BYTES = DEFAULT_MAX_BYTES
 
     @Volatile
     private var cache: SimpleCache? = null
@@ -34,6 +37,23 @@ object CanvasVideoCache {
                 StandaloneDatabaseProvider(context.applicationContext),
             ).also { cache = it }
         }
+
+    /** Updates the max cache size and recreates the underlying cache so the new limit takes effect. */
+    fun setMaxBytes(maxBytes: Long) {
+        synchronized(this) {
+            MAX_BYTES = maxBytes
+            cache = null
+        }
+    }
+
+    /** Bytes currently on disk. Opens the cache on first use, so call off the main thread. */
+    fun size(context: Context): Long = cache(context).cacheSpace
+
+    /** Removes every cached video (blocking). */
+    fun clear(context: Context) {
+        val cache = cache(context)
+        cache.keys.toList().forEach { cache.removeResource(it) }
+    }
 
     fun dataSourceFactory(context: Context): CacheDataSource.Factory =
         CacheDataSource.Factory()

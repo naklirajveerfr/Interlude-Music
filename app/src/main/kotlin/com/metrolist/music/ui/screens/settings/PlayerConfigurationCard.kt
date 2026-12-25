@@ -54,7 +54,7 @@ private val PreviewHeight = 176.dp
 private const val COVER_PX = 128
 private const val BLUR_PX = 16
 
-/** The big entry to Player Configuration, with a tilted miniature of the current player. */
+/** The big entry to Player Configuration, with a miniature of the current player. */
 @Composable
 fun PlayerConfigurationCard(
     style: PlayerStyle,
@@ -73,8 +73,6 @@ fun PlayerConfigurationCard(
                 .height(CardHeight)
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                // A soft accent glow behind the preview.
-                .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.28f), Color.Transparent)))
                 .border(1.dp, accent.copy(alpha = 0.45f), shape)
                 .clickable(onClick = onClick),
     ) {
@@ -85,7 +83,7 @@ fun PlayerConfigurationCard(
             modifier =
                 Modifier
                     .offset(x = 22.dp, y = 24.dp)
-                    .graphicsLayer { rotationZ = -10f },
+                    .graphicsLayer { rotationZ = 0f },
         )
 
         Column(

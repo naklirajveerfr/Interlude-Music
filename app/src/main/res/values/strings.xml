@@ -304,6 +304,10 @@
     <string name="clear_all_downloads">Clear all downloads</string>
     <string name="max_image_cache_size">Max image cache size</string>
     <string name="clear_image_cache">Clear image cache</string>
+    <string name="canvas_cache">Canvas cache</string>
+    <string name="cached_canvas_videos">Cached canvas videos</string>
+    <string name="clear_canvas_cache">Clear canvas cache</string>
+    <string name="clear_canvas_cache_dialog">Are you sure you want to clear all cached canvas videos?</string>
     <string name="max_song_cache_size">Max song cache size</string>
     <string name="clear_song_cache">Clear song cache</string>
     <string name="size_used">%s used</string>

@@ -110,6 +110,7 @@ class App :
                     waitedMs += 500
                 }
                 runCatching { InnerTubeXPlayer.prewarm() }
+                runCatching { InnerTubeXPlayer.refreshPoToken() }
             }
 
             observeSettingsChanges()

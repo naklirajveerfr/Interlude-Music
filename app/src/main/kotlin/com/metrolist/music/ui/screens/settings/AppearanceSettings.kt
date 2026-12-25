@@ -95,8 +95,6 @@ import com.metrolist.music.constants.LyricsLineSpacingKey
 import com.metrolist.music.constants.LyricsScrollKey
 import com.metrolist.music.constants.LyricsTextPositionKey
 import com.metrolist.music.constants.LyricsTextSizeKey
-import com.metrolist.music.constants.LyricsFadeInDurationKey
-import com.metrolist.music.constants.LyricsFadeOutDurationKey
 import com.metrolist.music.constants.MiniPlayerBackgroundStyle
 import com.metrolist.music.constants.MiniPlayerBackgroundStyleKey
 import com.metrolist.music.constants.DefaultMiniPlayerCornerRadius
@@ -306,15 +304,11 @@ fun AppearanceSettings(
             defaultValue = LyricsAnimationStyle.FADE,
         )
     val (lyricsTextSize, onLyricsTextSizeChange) = rememberPreference(LyricsTextSizeKey, defaultValue = 24f)
-    val (lyricsFadeInDuration, onLyricsFadeInDurationChange) = rememberPreference(LyricsFadeInDurationKey, defaultValue = 350f)
-    val (lyricsFadeOutDuration, onLyricsFadeOutDurationChange) = rememberPreference(LyricsFadeOutDurationKey, defaultValue = 200f)
     val (lyricsLineSpacing, onLyricsLineSpacingChange) = rememberPreference(LyricsLineSpacingKey, defaultValue = 1.2f)
 
     var showLyricsAnimationStyleDialog by remember { mutableStateOf(false) }
     var showLyricsTextSizeDialog by remember { mutableStateOf(false) }
     var showLyricsLineSpacingDialog by remember { mutableStateOf(false) }
-    var showLyricsFadeInDurationDialog by remember { mutableStateOf(false) }
-    var showLyricsFadeOutDurationDialog by remember { mutableStateOf(false) }
 
     val (sliderStyle, onSliderStyleChange) =
         rememberEnumPreference(
@@ -484,108 +478,6 @@ fun AppearanceSettings(
                 }
             },
         )
-    }
-
-        if (showLyricsFadeInDurationDialog) {
-        var tempFadeIn by remember { mutableFloatStateOf(lyricsFadeInDuration) }
-
-        DefaultDialog(
-            onDismiss = {
-                tempFadeIn = lyricsFadeInDuration
-                showLyricsFadeInDurationDialog = false
-            },
-            buttons = {
-                TextButton(onClick = { tempFadeIn = 350f }) {
-                    Text(stringResource(R.string.reset))
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = {
-                    tempFadeIn = lyricsFadeInDuration
-                    showLyricsFadeInDurationDialog = false
-                }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-                TextButton(onClick = {
-                    onLyricsFadeInDurationChange(tempFadeIn)
-                    showLyricsFadeInDurationDialog = false
-                }) {
-                    Text(stringResource(android.R.string.ok))
-                }
-            },
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(16.dp),
-            ) {
-                Text(
-                    text = "Lyrics fade in duration",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-                Text(
-                    text = "${tempFadeIn.roundToInt()} ms",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-                Slider(
-                    value = tempFadeIn,
-                    onValueChange = { tempFadeIn = it },
-                    valueRange = 100f..1000f,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-    }
-
-    if (showLyricsFadeOutDurationDialog) {
-        var tempFadeOut by remember { mutableFloatStateOf(lyricsFadeOutDuration) }
-
-        DefaultDialog(
-            onDismiss = {
-                tempFadeOut = lyricsFadeOutDuration
-                showLyricsFadeOutDurationDialog = false
-            },
-            buttons = {
-                TextButton(onClick = { tempFadeOut = 200f }) {
-                    Text(stringResource(R.string.reset))
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = {
-                    tempFadeOut = lyricsFadeOutDuration
-                    showLyricsFadeOutDurationDialog = false
-                }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-                TextButton(onClick = {
-                    onLyricsFadeOutDurationChange(tempFadeOut)
-                    showLyricsFadeOutDurationDialog = false
-                }) {
-                    Text(stringResource(android.R.string.ok))
-                }
-            },
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(16.dp),
-            ) {
-                Text(
-                    text = "Lyrics fade out duration",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-                Text(
-                    text = "${tempFadeOut.roundToInt()} ms",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-                Slider(
-                    value = tempFadeOut,
-                    onValueChange = { tempFadeOut = it },
-                    valueRange = 100f..1000f,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
     }
 
     if (showLyricsTextSizeDialog) {
@@ -1405,23 +1297,6 @@ fun AppearanceSettings(
                             onClick = { showLyricsLineSpacingDialog = true },
                         ),
                     )
-                    add(
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.lyrics),
-                            title = { Text("Lyrics fade in duration") },
-                            description = { Text("${lyricsFadeInDuration.roundToInt()} ms") },
-                            onClick = { showLyricsFadeInDurationDialog = true },
-                        ),
-                    )
-                    add(
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.lyrics),
-                            title = { Text("Lyrics fade out duration") },
-                            description = { Text("${lyricsFadeOutDuration.roundToInt()} ms") },
-                            onClick = { showLyricsFadeOutDurationDialog = true },
-                        ),
-                    )
-
                     add(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.lyrics),

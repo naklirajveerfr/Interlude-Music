@@ -178,6 +178,7 @@ import com.metrolist.music.constants.SmoothSkipExitFxKey
 import com.metrolist.music.constants.SmoothSkipQuantizeKey
 import com.metrolist.music.constants.SmoothSkipVocalMuteStyleKey
 import com.metrolist.music.constants.StopMusicOnTaskClearKey
+import com.metrolist.music.constants.ShowPlaybackDebugLogsKey
 import com.metrolist.music.db.MusicDatabase
 import com.metrolist.music.db.entities.Event
 import com.metrolist.music.db.entities.FormatEntity
@@ -228,6 +229,7 @@ import com.metrolist.music.utils.joinToArtistString
 import com.metrolist.music.utils.InnerTubeXPlayer
 import com.metrolist.music.utils.dataStore
 import com.metrolist.music.utils.get
+import com.metrolist.music.utils.PlaybackDebugLog
 import com.metrolist.music.utils.reportException
 import com.metrolist.music.widget.MetrolistWidgetManager
 import com.metrolist.music.widget.MusicWidgetReceiver
@@ -591,12 +593,12 @@ class MusicService :
     // Flag to bypass cache when quality changes - forces fresh stream fetch
     private val bypassCacheForQualityChange = mutableSetOf<String>()
 
-    private var currentMediaIdRetryCount = mutableMapOf<String, Int>()
-    private val MAX_RETRY_PER_SONG = 3
-    private val RETRY_DELAY_MS = 1000L
+    private var currentMediaIdRetryCount = Collections.synchronizedMap(mutableMapOf<String, Int>())
+    private var MAX_RETRY_PER_SONG = 5
+    private val RETRY_DELAY_MS = 3000L
 
     // Track failed songs to prevent infinite retry loops
-    private val recentlyFailedSongs = mutableSetOf<String>()
+    private val recentlyFailedSongs = Collections.synchronizedSet(mutableSetOf<String>())
     private var failedSongsClearJob: Job? = null
 
     var castConnectionHandler: CastConnectionHandler? = null
@@ -2750,6 +2752,14 @@ class MusicService :
             }
         }
         lastTransitionedMediaId = mediaItem?.mediaId
+        val mediaId = mediaItem?.mediaId
+        val metadata = mediaItem?.metadata
+        // Reset the debug log for the new song
+        PlaybackDebugLog.clear()
+        if (mediaId != null && metadata != null) {
+            val artistNames = metadata.artists.joinToString(", ") { it.name }
+            PlaybackDebugLog.add("Now playing: ${metadata.title} ($artistNames)")
+        }
         resetLivePlayCount()
         if (player.isPlaying) startLivePlayCount()
         initialBufferRecoveryJob?.cancel()
@@ -2868,6 +2878,12 @@ class MusicService :
         @Player.State playbackState: Int,
     ) {
         updateInitialBufferRecovery(playbackState)
+
+        when (playbackState) {
+            Player.STATE_BUFFERING -> PlaybackDebugLog.add("Buffering...")
+            Player.STATE_READY -> PlaybackDebugLog.add("Ready to play")
+            Player.STATE_ENDED -> PlaybackDebugLog.add("Playback ended")
+        }
 
         if (playbackState == Player.STATE_ENDED) {
             player.currentMediaItem?.mediaId?.let { mediaId ->
@@ -2999,6 +3015,7 @@ class MusicService :
                     mediaId,
                     failedStreamClient ?: "unknown",
                 )
+                PlaybackDebugLog.add("Stream stalled, retrying: $mediaId")
                 performAggressiveCacheClear(mediaId)
                 refreshStreamAndRetry(
                     mediaId = mediaId,
@@ -3286,6 +3303,8 @@ class MusicService :
             return
         }
 
+        PlaybackDebugLog.add("Player error: code=${error.errorCode}, msg=${error.message ?: "none"}")
+
         val mediaId = player.currentMediaItem?.mediaId
         val failedStreamClient = mediaId?.let(songUrlCache::clientName)
         Timber
@@ -3570,11 +3589,13 @@ class MusicService :
     ) {
         if (hasExceededRetryLimit(mediaId)) {
             Timber.tag(TAG).w("Song reached the retry limit during $retryReason")
+            PlaybackDebugLog.add("Retry limit exceeded: $mediaId ($retryReason)")
             markSongAsFailed(mediaId)
             handleFinalFailure()
             return
         }
 
+        val currentRetries = currentMediaIdRetryCount[mediaId] ?: 0
         incrementRetryCount(mediaId)
 
         songUrlCache.invalidate(mediaId)
@@ -3595,10 +3616,13 @@ class MusicService :
         val retryPosition = player.currentPosition
         val retryIndex = player.currentMediaItemIndex
         val retryPlayWhenReady = player.playWhenReady
+        // Exponential backoff: 3s, 6s, 9s, 12s, 15s
+        val backoffMs = RETRY_DELAY_MS * currentRetries.coerceAtLeast(1)
+        PlaybackDebugLog.add("Retry $currentRetries/5 for $mediaId in ${backoffMs / 1000}s ($retryReason)")
         retryJob?.cancel()
         retryJob =
             scope.launch {
-                delay(RETRY_DELAY_MS)
+                delay(backoffMs)
 
                 if (player.currentMediaItem?.mediaId != mediaId ||
                     player.currentMediaItemIndex != retryIndex ||
@@ -3614,6 +3638,7 @@ class MusicService :
                 player.prepare()
 
                 Timber.tag(TAG).d("Retrying playback for $mediaId after $retryReason")
+                PlaybackDebugLog.add("Retrying playback: $mediaId")
             }
     }
 
@@ -3701,6 +3726,9 @@ class MusicService :
      * Handles final failure when all recovery attempts have been exhausted.
      */
     private fun handleFinalFailure() {
+        retryJob?.cancel()
+        retryJob = null
+
         val autoSkipOnError = dataStore.get(AutoSkipNextOnErrorKey, false)
         val autoplay = dataStore.get(AutoplayKey, true)
         val canAdvance = player.hasNextMediaItem()
@@ -4151,6 +4179,7 @@ class MusicService :
                 songUrlCache[mediaId]?.let { cachedStream ->
                     recoverSongDeduped(mediaId)
                     currentStreamClient.value = cachedStream.clientName
+                    PlaybackDebugLog.add("Using cached stream: $mediaId | client=${cachedStream.clientName}")
                     return@Factory dataSpec.withResolvedStream(cachedStream)
                 }
             } else {
@@ -4159,6 +4188,7 @@ class MusicService :
 
             val cacheGeneration = songUrlCache.generation(mediaId)
             Timber.tag(TAG).i("FETCHING STREAM: $mediaId | quality=$audioQuality")
+            PlaybackDebugLog.add("Fetching stream: $mediaId ($audioQuality)")
             val playbackData =
                 runBlocking(Dispatchers.IO) {
                     val song = database.songEntity(mediaId)
@@ -4172,6 +4202,7 @@ class MusicService :
                         ),
                     )
                 }.getOrElse { throwable ->
+                    PlaybackDebugLog.add("Stream fetch FAILED: $mediaId | ${throwable.message ?: throwable::class.simpleName}")
                     when (throwable) {
                         is PlaybackException -> {
                             throw throwable
@@ -4257,6 +4288,7 @@ class MusicService :
 
                 val streamUrl = nonNullPlayback.streamUrl
                 currentStreamClient.value = nonNullPlayback.streamClient
+                PlaybackDebugLog.add("Stream ready: $mediaId | client=${nonNullPlayback.streamClient} | itag=${format.itag}")
 
                 songUrlCache.put(
                     mediaId = mediaId,

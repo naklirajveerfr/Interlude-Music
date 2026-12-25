@@ -26,6 +26,10 @@ import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.music.constants.AudioQuality
 import com.metrolist.music.utils.potoken.PoTokenGenerator
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
@@ -45,6 +49,7 @@ object InnerTubeXPlayer {
 
     private val bundleMutex = Mutex()
     private val streamClientFailures = java.util.concurrent.ConcurrentHashMap<String, FailedStreamClients>()
+    private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     @Synchronized
     fun initialize(context: Context) {
@@ -174,8 +179,21 @@ object InnerTubeXPlayer {
         AndroidPlayerConfigRepository(requireNotNull(applicationContext) { "InnerTubeXPlayer is not initialized" })
     }
 
-    private val poTokenGenerator: PoTokenGenerator by lazy {
-        PoTokenGenerator(requireNotNull(applicationContext) { "InnerTubeXPlayer is not initialized" })
+    private var _poTokenGenerator: PoTokenGenerator? = null
+    private val poTokenGenerator: PoTokenGenerator
+        get() = _poTokenGenerator ?: run {
+            val gen = PoTokenGenerator(requireNotNull(applicationContext) { "InnerTubeXPlayer is not initialized" })
+            _poTokenGenerator = gen
+            gen
+        }
+
+    /** Forces the next PoToken request to create a fresh WebView generator. Call this when stream fetch fails due to rate limiting. */
+    fun refreshPoToken() {
+        coroutineScope.launch {
+            _poTokenGenerator?.close()
+            _poTokenGenerator = null
+        }
+        Timber.tag(TAG).d("PoToken generator refresh scheduled")
     }
 
     private val tokenProvider =

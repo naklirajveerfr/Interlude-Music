@@ -182,8 +182,6 @@ import com.metrolist.music.constants.PlayerStyle
 import com.metrolist.music.constants.PlayerStyleKey
 import com.metrolist.music.constants.PlayerFadeStyle
 import com.metrolist.music.constants.PlayerFadeStyleKey
-import com.metrolist.music.constants.LyricsFadeInDurationKey
-import com.metrolist.music.constants.LyricsFadeOutDurationKey
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
@@ -278,8 +276,8 @@ private fun PlayerSheet(
         playerStyle == PlayerStyle.MINIMAL &&
             LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
     val playerFadeStyle by rememberEnumPreference(PlayerFadeStyleKey, PlayerFadeStyle.TRANSLUCENT)
-    val lyricsFadeInDuration by rememberPreference(LyricsFadeInDurationKey, defaultValue = 350f)
-    val lyricsFadeOutDuration by rememberPreference(LyricsFadeOutDurationKey, defaultValue = 200f)
+    val lyricsFadeInDuration = 350f
+    val lyricsFadeOutDuration = 200f
     val playerButtonShape by rememberEnumPreference(PlayerButtonShapeKey, PlayerButtonShape.ROUND)
 
     val (useNewPlayerDesign, onUseNewPlayerDesignChange) =

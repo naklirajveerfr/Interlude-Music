@@ -69,6 +69,7 @@ import com.metrolist.music.constants.SimilarContent
 import com.metrolist.music.constants.SkipSilenceInstantKey
 import com.metrolist.music.constants.SkipSilenceKey
 import com.metrolist.music.constants.StopMusicOnTaskClearKey
+import com.metrolist.music.constants.ShowPlaybackDebugLogsKey
 import com.metrolist.music.constants.VarispeedKey
 import com.metrolist.music.ui.component.DefaultDialog
 import com.metrolist.music.ui.component.EnumDialog
@@ -220,6 +221,10 @@ fun PlayerSettings(
     )
     val (keepScreenOn, onKeepScreenOnChange) = rememberPreference(
         KeepScreenOn,
+        defaultValue = false
+    )
+    val (showPlaybackDebugLogs, onShowPlaybackDebugLogsChange) = rememberPreference(
+        ShowPlaybackDebugLogsKey,
         defaultValue = false
     )
     val (historyDuration, onHistoryDurationChange) = rememberPreference(
@@ -1124,6 +1129,27 @@ fun PlayerSettings(
                         )
                     },
                     onClick = { onKeepScreenOnChange(!keepScreenOn) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.bug_report),
+                    title = { Text(stringResource(R.string.show_playback_debug_logs)) },
+                    description = { Text(stringResource(R.string.show_playback_debug_logs_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = showPlaybackDebugLogs,
+                            onCheckedChange = onShowPlaybackDebugLogsChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (showPlaybackDebugLogs) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onShowPlaybackDebugLogsChange(!showPlaybackDebugLogs) }
                 )
             )
         )

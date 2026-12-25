@@ -365,6 +365,8 @@
     <string name="pause_music_when_media_is_muted">Pause music when media is muted</string>
     <string name="resume_on_bluetooth_connect">Resume on Bluetooth connection</string>
     <string name="keep_screen_on_when_player_is_expanded">Keep screen on when player is expanded</string>
+    <string name="show_playback_debug_logs">Show playback debug logs</string>
+    <string name="show_playback_debug_logs_desc">Show playback events (stream fetch, buffering, errors) as toasts</string>
 
     <string name="crossfade">Crossfade</string>
     <string name="crossfade_desc">Fades out the current song as the next one fades in</string>
@@ -1171,6 +1173,8 @@
     <string name="spotify_canvas_connect">Connect</string>
     <string name="spotify_canvas_checking">Checking…</string>
     <string name="spotify_canvas_connected_info">Your Spotify account is connected. Canvas videos are looked up for the song playing, and other sources are used when Spotify has none.</string>
+    <string name="max_canvas_cache_size">Max canvas cache size</string>
+    <string name="max_canvas_cache_size_desc">Maximum disk space used for cached canvas videos</string>
     <string name="support">Support</string>
     <string name="support_intro">Interlude is free and built by one developer. If you enjoy it, you can help keep it going.</string>
     <string name="support_ways">Ways to support</string>

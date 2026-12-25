@@ -52,8 +52,10 @@ import com.metrolist.music.LocalDatabase
 import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.LocalPlayerConnection
 import com.metrolist.music.R
+import com.metrolist.music.canvas.CanvasVideoCache
 import com.metrolist.music.constants.EnableSongCacheKey
 import com.metrolist.music.constants.MaxImageCacheSizeKey
+import com.metrolist.music.constants.MaxCanvasCacheSizeKey
 import com.metrolist.music.constants.MaxSongCacheSizeKey
 import com.metrolist.music.extensions.tryOrNull
 import com.metrolist.music.ui.component.ActionPromptDialog
@@ -68,6 +70,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.encodeUtf8
 import java.io.File
 import kotlin.math.roundToInt
@@ -86,6 +89,7 @@ fun StorageSettings(
     val coroutineScope = rememberCoroutineScope()
     val songCacheString = stringResource(R.string.song_cache).lowercase()
     val imageCacheString = stringResource(R.string.image_cache).lowercase()
+    val canvasCacheString = stringResource(R.string.canvas_cache).lowercase()
     val (maxImageCacheSize, onMaxImageCacheSizeChange) = rememberPreference(
         key = MaxImageCacheSizeKey,
         defaultValue = 512
@@ -93,6 +97,10 @@ fun StorageSettings(
     val (maxSongCacheSize, onMaxSongCacheSizeChange) = rememberPreference(
         key = MaxSongCacheSizeKey,
         defaultValue = 1024
+    )
+    val (maxCanvasCacheSize, onMaxCanvasCacheSizeChange) = rememberPreference(
+        key = MaxCanvasCacheSizeKey,
+        defaultValue = 256
     )
     val (enableSongCache, onEnableSongCacheChange) = rememberPreference(
         key = EnableSongCacheKey,
@@ -102,6 +110,8 @@ fun StorageSettings(
     var clearDownloads by remember { mutableStateOf(false) }
     var clearCacheDialog by remember { mutableStateOf(false) }
     var clearImageCacheDialog by remember { mutableStateOf(false) }
+
+    var clearCanvasCacheDialog by remember { mutableStateOf(false) }
 
     // State for the confirmation dialog
     var showCacheWarningDialog by remember { mutableStateOf(false) }
@@ -118,6 +128,12 @@ fun StorageSettings(
     var downloadCacheSize by remember {
         mutableLongStateOf(tryOrNull { downloadCache.cacheSpace } ?: 0)
     }
+    var canvasCacheSize by remember { mutableLongStateOf(0L) }
+    var canvasCacheLimit by remember { mutableLongStateOf(CanvasVideoCache.MAX_BYTES) }
+    val canvasCacheProgress by animateFloatAsState(
+        targetValue = (canvasCacheSize.toFloat() / CanvasVideoCache.MAX_BYTES).coerceIn(0f, 1f),
+        label = "canvasCacheProgress",
+    )
     val imageCacheProgress by animateFloatAsState(
         targetValue =
             (imageCacheSize.toFloat() / (maxImageCacheSize * 1024 * 1024L)).coerceIn(
@@ -152,6 +168,15 @@ fun StorageSettings(
             }
         }
     }
+    LaunchedEffect(maxCanvasCacheSize) {
+        canvasCacheLimit = maxCanvasCacheSize * 1024 * 1024L
+        CanvasVideoCache.setMaxBytes(canvasCacheLimit)
+        if (maxCanvasCacheSize == 0) {
+            coroutineScope.launch(Dispatchers.IO) {
+                CanvasVideoCache.clear(context)
+            }
+        }
+    }
 
     LaunchedEffect(imageDiskCache) {
         while (isActive) {
@@ -169,6 +194,13 @@ fun StorageSettings(
         while (isActive) {
             delay(500)
             downloadCacheSize = tryOrNull { downloadCache.cacheSpace } ?: 0
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            canvasCacheSize = withContext(Dispatchers.IO) { tryOrNull { CanvasVideoCache.size(context) } ?: 0L }
+            delay(500)
         }
     }
 
@@ -243,6 +275,23 @@ fun StorageSettings(
             onCancel = { clearImageCacheDialog = false },
             content = {
                 Text(text = stringResource(R.string.clear_image_cache_dialog))
+            },
+        )
+    }
+
+    if (clearCanvasCacheDialog) {
+        ActionPromptDialog(
+            title = stringResource(R.string.clear_canvas_cache),
+            onDismiss = { clearCanvasCacheDialog = false },
+            onConfirm = {
+                coroutineScope.launch(Dispatchers.IO) {
+                    tryOrNull { CanvasVideoCache.clear(context) }
+                }
+                clearCanvasCacheDialog = false
+            },
+            onCancel = { clearCanvasCacheDialog = false },
+            content = {
+                Text(text = stringResource(R.string.clear_canvas_cache_dialog))
             },
         )
     }
@@ -470,6 +519,66 @@ fun StorageSettings(
                         title = { Text(stringResource(R.string.clear_image_cache)) },
                         onClick = {
                             clearImageCacheDialog = true
+                        },
+                    ),
+                ),
+        )
+
+        Material3SettingsGroup(
+            title = stringResource(R.string.canvas_cache),
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.cached),
+                        title = { Text(stringResource(R.string.max_canvas_cache_size)) },
+                        description = {
+                            val canvasCacheValues =
+                                remember { listOf(0, 64, 128, 256, 512, 1024, 2048, 4096, 8192) }
+                            Column {
+                                Text(
+                                    text = when (maxCanvasCacheSize) {
+                                        0 -> stringResource(R.string.disable)
+                                        else -> Formatter.formatShortFileSize(context, maxCanvasCacheSize * 1024 * 1024L)
+                                    },
+                                )
+                                Slider(
+                                    value = canvasCacheValues.indexOf(maxCanvasCacheSize).toFloat(),
+                                    onValueChange = {
+                                        val newValue = canvasCacheValues[it.roundToInt()]
+                                        val newLimitInBytes = newValue * 1024 * 1024L
+
+                                        if (newLimitInBytes < canvasCacheSize) {
+                                            cacheUsage = canvasCacheSize
+                                            cacheType = canvasCacheString
+                                            onConfirmAction = { onMaxCanvasCacheSizeChange(newValue) }
+                                            showCacheWarningDialog = true
+                                        } else {
+                                            onMaxCanvasCacheSizeChange(newValue)
+                                        }
+                                    },
+                                    steps = canvasCacheValues.size - 2,
+                                    valueRange = 0f..(canvasCacheValues.size - 1).toFloat(),
+                                )
+                                LinearProgressIndicator(
+                                    progress = { canvasCacheProgress },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    strokeCap = StrokeCap.Round,
+                                )
+                                Spacer(modifier = Modifier.padding(2.dp))
+                                Text(
+                                    text = "${Formatter.formatShortFileSize(context, canvasCacheSize)} / ${
+                                        Formatter.formatShortFileSize(context, canvasCacheLimit)
+                                    }",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        },
+                    ),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.clear_all),
+                        title = { Text(stringResource(R.string.clear_canvas_cache)) },
+                        onClick = {
+                            clearCanvasCacheDialog = true
                         },
                     ),
                 ),
