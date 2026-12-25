@@ -42,6 +42,9 @@ object CanvasVideoCache {
     fun setMaxBytes(maxBytes: Long) {
         synchronized(this) {
             MAX_BYTES = maxBytes
+            // Release the old cache to free its folder lock before replacing it, otherwise creating
+            // a new SimpleCache on the same folder throws IllegalStateException.
+            cache?.release()
             cache = null
         }
     }

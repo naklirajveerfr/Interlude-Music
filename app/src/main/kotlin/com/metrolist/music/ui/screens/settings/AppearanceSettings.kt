@@ -114,6 +114,8 @@ import com.metrolist.music.constants.MenuBlurLevelKey
 import com.metrolist.music.constants.PlayerBlurLevelKey
 import com.metrolist.music.constants.PlayerBlurOpacityKey
 import com.metrolist.music.constants.MenuTransparencyLevelKey
+import com.metrolist.music.constants.OldNavbarKey
+import com.metrolist.music.constants.DefaultOldNavbar
 import androidx.compose.runtime.LaunchedEffect
 import com.metrolist.music.constants.PlayerButtonShapeKey
 import com.metrolist.music.constants.PureBlackMiniPlayerKey
@@ -259,6 +261,7 @@ fun AppearanceSettings(
     val (iconRoundedness, onIconRoundednessChange) = rememberPreference(IconRoundednessKey, defaultValue = 8f)
     var showIconRoundednessDialog by rememberSaveable { mutableStateOf(false) }
     val (frostedUi, onFrostedUiChange) = rememberPreference(FrostedGlassUiKey, defaultValue = DefaultFrostedGlassUi)
+    val (oldNavbar, onOldNavbarChange) = rememberPreference(OldNavbarKey, defaultValue = DefaultOldNavbar)
     val (frostedBlurLevel, onFrostedBlurLevelChange) = rememberPreference(FrostedGlassBlurLevelKey, defaultValue = DefaultFrostedGlassBlurLevel)
     val (menuBackgroundStyle, onMenuBackgroundStyleChange) =
         rememberEnumPreference(
@@ -1111,6 +1114,30 @@ fun AppearanceSettings(
                             title = { Text(stringResource(R.string.customize_speed_dial)) },
                             description = { Text(stringResource(R.string.customize_speed_dial_desc)) },
                             onClick = { navController.navigate("settings/appearance/speed_dial") },
+                        ),
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.nav_bar),
+                            title = { Text(stringResource(R.string.old_navbar)) },
+                            description = { Text(stringResource(R.string.old_navbar_desc)) },
+                            trailingContent = {
+                                Switch(
+                                    checked = oldNavbar,
+                                    onCheckedChange = onOldNavbarChange,
+                                    thumbContent = {
+                                        Icon(
+                                            painter =
+                                                painterResource(
+                                                    id = if (oldNavbar) R.drawable.check else R.drawable.close,
+                                                ),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                                        )
+                                    },
+                                )
+                            },
+                            onClick = { onOldNavbarChange(!oldNavbar) },
                         ),
                     )
                 },
