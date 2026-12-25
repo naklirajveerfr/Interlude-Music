@@ -21,8 +21,6 @@ import com.metrolist.music.constants.DefaultFrostedGlassBlurLevel
 import com.metrolist.music.constants.DefaultFrostedGlassUi
 import com.metrolist.music.constants.FrostedGlassBlurLevelKey
 import com.metrolist.music.constants.FrostedGlassUiKey
-import com.metrolist.music.constants.OldNavbarKey
-import com.metrolist.music.constants.DefaultOldNavbar
 import com.metrolist.music.constants.SoftIconsKey
 import com.metrolist.music.ui.icons.LocalSoftIcons
 import com.metrolist.music.ui.theme.LocalGlassChromeHaze
@@ -67,7 +65,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -681,7 +678,6 @@ class MainActivity : FragmentActivity() {
                 pureBlackEnabled && useDarkTheme
             }
         val frostedUi by rememberPreference(FrostedGlassUiKey, defaultValue = DefaultFrostedGlassUi)
-        val oldNavbar by rememberPreference(OldNavbarKey, defaultValue = DefaultOldNavbar)
         val softIcons by rememberPreference(SoftIconsKey, defaultValue = true)
         val frostedBlurLevel by rememberPreference(FrostedGlassBlurLevelKey, defaultValue = DefaultFrostedGlassBlurLevel)
 
@@ -1344,11 +1340,7 @@ class MainActivity : FragmentActivity() {
                                         modifier =
                                             Modifier
                                                 .align(Alignment.BottomCenter)
-                                                // Floating nav bar: move up from bottom edge (skip for old navbar)
-                                                .then(if (oldNavbar) Modifier else Modifier.offset(y = -30.dp))
                                                 .height(bottomInset + navPadding)
-                                                // Floating nav bar: inset from screen edges (skip for old navbar)
-                                                .then(if (oldNavbar) Modifier else Modifier.padding(start = 16.dp, end = 16.dp))
                                                 // Use graphicsLayer instead of offset to avoid recomposition
                                                 // graphicsLayer runs during draw phase, not composition phase
                                                 .graphicsLayer {
