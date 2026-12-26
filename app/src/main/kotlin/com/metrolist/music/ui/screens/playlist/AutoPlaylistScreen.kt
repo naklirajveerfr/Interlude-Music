@@ -618,9 +618,10 @@ fun AutoPlaylistScreen(
                             modifier =
                                 Modifier
                                     .padding(
-                                        start = 8.dp,
-                                        end = 8.dp,
+                                        start = 16.dp,
+                                        end = 16.dp,
                                         top = if (index == 0) 12.dp else 0.dp,
+                                        bottom = 8.dp,
                                     )
                                     .songSeparator(show = index > 0)
                                     .fillMaxWidth()
