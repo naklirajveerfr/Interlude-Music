@@ -2,7 +2,7 @@ package com.metrolist.music.ui.player
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,11 +13,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -57,6 +57,9 @@ private val LightPoints =
 /** The cover currently on screen, reported by the cover itself. */
 internal class CoverAnchor {
     var cover by mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy())
+
+    /** 1 while the cover rests in place, falling to 0 as it is swiped away. */
+    var presence by mutableStateOf<(() -> Float)?>(null)
 }
 
 internal val LocalCoverAnchor = staticCompositionLocalOf<CoverAnchor?> { null }
@@ -76,9 +79,22 @@ internal fun Modifier.ambientLightCover(isCurrent: Boolean): Modifier {
     }
 }
 
-/** Soft light in the artwork's own colours, spilling out from behind the cover. */
+/** One song's light, with its own fade. */
+private class SongLight {
+    var colors by mutableStateOf<List<Color>?>(null)
+    val alpha = Animatable(0f)
+
+    /** How much of it the swipe left visible when it was last drawn. */
+    var presence = 1f
+}
+
+/**
+ * Soft light in the artwork's own colours, spilling out from behind the cover. It fades out with a
+ * cover that is swiped away, and fades in once the next song's cover is in place.
+ */
 @Composable
 internal fun AmbientCoverLight(
+    songId: String?,
     artworkUrl: String?,
     modifier: Modifier = Modifier,
 ) {
@@ -89,17 +105,26 @@ internal fun AmbientCoverLight(
     val (saturation) = rememberPreference(AmbientLightSaturationKey, defaultValue = AMBIENT_SATURATION_DEFAULT)
     val (breathing) = rememberPreference(AmbientLightBreathingKey, defaultValue = false)
 
-    val sampled by produceState<List<Color>?>(null, artworkUrl) {
-        value = artworkUrl?.let { sampleCoverColors(context, it) }
-    }
-    val colors =
-        List(LightPoints.size) { i ->
-            animateColorAsState(
-                targetValue = sampled?.get(i)?.saturate(saturation) ?: Color.Transparent,
-                animationSpec = tween(800),
-                label = "ambientColor",
-            )
+    // Keyed by song rather than artwork, so songs from one album still fade.
+    val current = remember(songId) { SongLight() }
+    var previous by remember { mutableStateOf<SongLight?>(null) }
+    val last = remember { arrayOfNulls<SongLight>(1) }
+
+    LaunchedEffect(current) {
+        val old = last[0]
+        last[0] = current
+        if (old != null) {
+            // Already dark after a swipe; after a button skip this fades the old light away.
+            old.alpha.snapTo(old.alpha.value * old.presence)
+            previous = old
+            old.alpha.animateTo(0f, tween(350))
         }
+    }
+    LaunchedEffect(current, artworkUrl) {
+        val sampled = artworkUrl?.let { sampleCoverColors(context, it) } ?: return@LaunchedEffect
+        current.colors = sampled
+        current.alpha.animateTo(1f, tween(700))
+    }
 
     // Fades the light out when the cover leaves the screen, for example when lyrics open.
     val visible by animateFloatAsState(if (anchor?.cover != null) 1f else 0f, tween(400), label = "ambientVisible")
@@ -130,24 +155,41 @@ internal fun AmbientCoverLight(
         val radius = bounds.width * reach * (pulse?.value ?: 1f)
         if (radius <= 0f) return@Canvas
 
-        LightPoints.forEachIndexed { i, point ->
-            val center = Offset(bounds.left + bounds.width * point.x, bounds.top + bounds.height * point.y)
-            val color = colors[i].value
-            val alpha = color.alpha * brightness * visible
-            drawCircle(
-                brush =
-                    Brush.radialGradient(
-                        0f to color.copy(alpha = alpha),
-                        0.45f to color.copy(alpha = alpha * 0.45f),
-                        1f to color.copy(alpha = 0f),
-                        center = center,
-                        radius = radius,
-                    ),
-                radius = radius,
-                center = center,
-                blendMode = BlendMode.Screen,
-            )
+        fun drawLight(
+            colors: List<Color>?,
+            strength: Float,
+        ) {
+            if (colors == null || strength <= 0f) return
+            LightPoints.forEachIndexed { i, point ->
+                val center = Offset(bounds.left + bounds.width * point.x, bounds.top + bounds.height * point.y)
+                val color = colors[i].saturate(saturation)
+                val alpha = (color.alpha * brightness * visible * strength).coerceIn(0f, 1f)
+                drawCircle(
+                    brush =
+                        Brush.radialGradient(
+                            0f to color.copy(alpha = alpha),
+                            0.45f to color.copy(alpha = alpha * 0.45f),
+                            1f to color.copy(alpha = 0f),
+                            center = center,
+                            radius = radius,
+                        ),
+                    radius = radius,
+                    center = center,
+                    blendMode = BlendMode.Screen,
+                )
+            }
         }
+
+        val presence = anchor?.presence?.invoke() ?: 1f
+        current.presence = presence
+        // Until the effect above has run, the outgoing light is still the last one, so there is no blank frame.
+        val pending = last[0]?.takeIf { it !== current }
+        if (pending != null) {
+            drawLight(pending.colors, pending.alpha.value * pending.presence)
+        } else {
+            previous?.takeIf { it !== current }?.let { drawLight(it.colors, it.alpha.value) }
+        }
+        drawLight(current.colors, current.alpha.value * presence)
     }
 }
 

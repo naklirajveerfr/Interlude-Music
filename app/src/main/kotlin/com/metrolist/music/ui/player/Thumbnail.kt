@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,6 +91,7 @@ import com.metrolist.music.listentogether.RoomRole
 import com.metrolist.music.utils.rememberEnumPreference
 import com.metrolist.music.utils.rememberPreference
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 /**
  * Pre-calculated thumbnail dimensions to avoid repeated calculations during recomposition.
@@ -179,7 +181,13 @@ private fun getMediaItems(
     } else null
 
     val items = listOfNotNull(previousMediaItem, currentMediaItem, nextMediaItem)
-    val currentMediaIndex = items.indexOf(currentMediaItem)
+    // Not indexOf: an identical previous entry would be picked as the current one.
+    val currentMediaIndex =
+        when {
+            currentMediaItem == null -> -1
+            previousMediaItem != null -> 1
+            else -> 0
+        }
     
     return MediaItemsData(items, currentMediaIndex)
 }
@@ -257,6 +265,18 @@ fun Thumbnail(
     val mediaItems = mediaItemsData.items
     val currentMediaIndex = mediaItemsData.currentIndex
 
+    // The queue can hold the same song twice in a row (e.g. "Play next" on the playing song),
+    // and the grid crashes on duplicate keys, so repeats get a numbered key.
+    val mediaItemKeys =
+        remember(mediaItems) {
+            val seen = mutableMapOf<String, Int>()
+            mediaItems.map { item ->
+                val count = seen.getOrDefault(item.mediaId, 0)
+                seen[item.mediaId] = count + 1
+                if (count == 0) item.mediaId.ifEmpty { "unknown" } else "${item.mediaId}#$count"
+            }
+        }
+
     // Snap behavior - created once per grid state
     val thumbnailSnapLayoutInfoProvider = remember(thumbnailLazyGridState) {
         ThumbnailSnapLayoutInfoProvider(
@@ -266,6 +286,23 @@ fun Thumbnail(
             },
             velocityThreshold = 500f
         )
+    }
+
+    // Tells the ambient light how far the current cover has been swiped from its resting place.
+    val coverAnchor = LocalCoverAnchor.current
+    DisposableEffect(coverAnchor, thumbnailLazyGridState, currentMediaIndex) {
+        coverAnchor?.presence = presence@{
+            val layout = thumbnailLazyGridState.layoutInfo
+            if (layout.visibleItemsInfo.isEmpty()) return@presence 1f
+            val item = layout.visibleItemsInfo.firstOrNull { it.index == currentMediaIndex } ?: return@presence 0f
+            val distance =
+                calculateDistanceToDesiredSnapPosition(layout, item) { layoutSize, itemSize ->
+                    layoutSize / 2f - itemSize / 2f
+                }
+            // Gone a little past halfway.
+            (1f - abs(distance) / item.size.width * 1.6f).coerceIn(0f, 1f)
+        }
+        onDispose { coverAnchor?.presence = null }
     }
 
     // Current item tracking - derived state for efficiency
@@ -429,12 +466,10 @@ fun Thumbnail(
                             Modifier.fillMaxSize()
                         }
                     ) {
-                        items(
+                        itemsIndexed(
                             items = mediaItems,
-                            key = { item -> 
-                                item.mediaId.ifEmpty { "unknown_${item.hashCode()}" }
-                            }
-                        ) { item ->
+                            key = { index, item -> mediaItemKeys.getOrNull(index) ?: "${item.mediaId}@$index" },
+                        ) { _, item ->
                             ThumbnailItem(
                                 item = item,
                                 dimensions = dimensions,

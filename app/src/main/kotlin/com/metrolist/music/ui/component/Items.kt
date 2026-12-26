@@ -632,6 +632,7 @@ fun GridItem(
 fun SongListItem(
     song: Song,
     modifier: Modifier = Modifier,
+    thumbnailSize: Dp = ListThumbnailSize,
     albumIndex: Int? = null,
     showLikedIcon: Boolean = true,
     showInLibraryIcon: Boolean = false,
@@ -661,7 +662,7 @@ fun SongListItem(
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) {
     val artistNameAliases = LocalArtistNameAliases.current
-    val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = false)
+    val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = true)
 
     val content: @Composable () -> Unit = {
          ListItem(
@@ -702,7 +703,7 @@ fun SongListItem(
                      isActive = isActive,
                      isPlaying = isPlaying,
                      shape = RoundedCornerShape(ThumbnailCornerRadius),
-                     modifier = Modifier.size(ListThumbnailSize)
+                     modifier = Modifier.size(thumbnailSize)
                  )
              },
              trailingContent = trailingContent,
@@ -1273,11 +1274,13 @@ fun MediaMetadataListItem(
 fun YouTubeListItem(
     item: YTItem,
     modifier: Modifier = Modifier,
+    thumbnailSize: Dp = ListThumbnailSize,
     albumIndex: Int? = null,
     isSelected: Boolean = false,
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     isSwipeable: Boolean = true,
+    showActiveHighlight: Boolean = true,
     trailingContent: @Composable RowScope.() -> Unit = {},
     badges: @Composable RowScope.() -> Unit = {
         val database = LocalDatabase.current
@@ -1303,7 +1306,7 @@ fun YouTubeListItem(
         }
     },
 ) {
-    val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = false)
+    val swipeEnabled by rememberPreference(SwipeToSongKey, defaultValue = true)
     val artistNameAliases = LocalArtistNameAliases.current
     val artistSeparator = " ${stringResource(R.string.and)} "
 
@@ -1360,12 +1363,12 @@ fun YouTubeListItem(
                     isActive = isActive,
                     isPlaying = isPlaying,
                     shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius),
-                    modifier = Modifier.size(ListThumbnailSize)
+                    modifier = Modifier.size(thumbnailSize)
                 )
             },
             trailingContent = trailingContent,
             modifier = modifier,
-            isActive = isActive,
+            isActive = isActive && showActiveHighlight,
             activeBackdropUrl = if (item is SongItem) item.thumbnail else null,
         )
     }
@@ -2049,7 +2052,9 @@ fun SwipeToSongBox(
             modifier = Modifier
                 .offset { IntOffset(offset.floatValue.roundToInt(), 0) }
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface),
+                .then(
+                    if (offset.floatValue != 0f) Modifier.background(MaterialTheme.colorScheme.surface) else Modifier,
+                ),
             content = content
         )
     }

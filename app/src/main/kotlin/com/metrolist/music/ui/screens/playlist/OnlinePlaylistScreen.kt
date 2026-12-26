@@ -290,15 +290,18 @@ fun OnlinePlaylistScreen(
                         }
 
                         YouTubeListItem(
+                            thumbnailSize = 44.dp,
                             item = songItem,
                             isActive = mediaMetadata?.id == songItem.id,
+                            // Only the waveform on the cover marks the playing song.
+                            showActiveHighlight = false,
                             isPlaying = isPlaying,
                             isSelected = inSelectMode && songItem.id in selection,
                             modifier =
                                 Modifier
                                     .padding(
-                                        start = 16.dp,
-                                        end = 16.dp,
+                                        start = 5.dp,
+                                        end = 5.dp,
                                         top = if (index == 0) 12.dp else 0.dp,
                                         bottom = 8.dp,
                                     )
@@ -563,6 +566,16 @@ private fun OnlinePlaylistHeader(
                     }
         },
         modifier = modifier,
+        description = {
+        // Description
+        val description = playlist.description
+        if (!description.isNullOrBlank()) {
+            ExpandableText(
+                text = description,
+                collapsedMaxLines = 3,
+            )
+        }
+        },
         details = {
         // Creator row - channel avatar + name centered
         val author = playlist.author
@@ -618,15 +631,6 @@ private fun OnlinePlaylistHeader(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
         )
-
-        // Description
-        val description = playlist.description
-        if (!description.isNullOrBlank()) {
-            ExpandableText(
-                text = description,
-                collapsedMaxLines = 3,
-            )
-        }
         },
     ) {
         AsyncImage(

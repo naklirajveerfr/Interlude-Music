@@ -790,6 +790,8 @@
     <string name="palette_brown">Brown</string>
     <string name="palette_grey">Grey</string>
     <string name="palette_blue_grey">Blue Grey</string>
+    <string name="palette_monochrome">Monochrome</string>
+    <string name="palette_cream">Cream</string>
 
     <!-- Theme Content Descriptions -->
     <string name="cd_back">Back</string>
@@ -1221,4 +1223,7 @@
     <string name="player_config_blur_opacity">Opacity</string>
     <string name="player_config_unavailable">Not available for the %1$s player</string>
     <string name="player_config_preview_empty">Play a song to see your player here</string>
+    <string name="playlist_private">Private</string>
+    <string name="playlist_duration_minutes">%d min</string>
+    <string name="playlist_duration_hours">%1$d hr %2$d min</string>
 </resources>

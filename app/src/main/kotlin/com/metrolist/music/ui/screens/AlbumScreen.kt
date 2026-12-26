@@ -9,7 +9,6 @@ import com.metrolist.music.ui.component.GlassTopAppBar
 import androidx.activity.compose.BackHandler
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
@@ -205,7 +204,6 @@ fun AlbumScreen(
 
     val pageColor = rememberCoverPageColor(albumWithSongs?.album?.thumbnailUrl)
     val softWhite = Color.White.copy(alpha = 0.7f)
-    val screenHeight = LocalWindowInfo.current.containerDpSize.height
 
     // The page is always dark, so the status bar icons have to be light even in the light theme.
     val view = LocalView.current
@@ -254,8 +252,6 @@ fun AlbumScreen(
                         item(key = "album_header") {
                             PlaylistHeroHeader(
                                 name = albumWithSongs.album.title,
-                                artworkHeight = screenHeight * 0.5f,
-                                fadeHeight = screenHeight * 0.35f,
                                 onPlay = {
                                     if (!isListenTogetherGuest) {
                                         playerConnection.service.getAutomix(playlistId)

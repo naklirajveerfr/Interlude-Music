@@ -1109,6 +1109,7 @@ private fun PlayerSheet(
 
                     PlayerBackgroundStyle.AMBIENT -> {
                         AmbientCoverLight(
+                            songId = mediaMetadata?.id,
                             artworkUrl = mediaMetadata?.thumbnailUrl,
                             modifier = Modifier.fillMaxSize().background(Color.Black),
                         )

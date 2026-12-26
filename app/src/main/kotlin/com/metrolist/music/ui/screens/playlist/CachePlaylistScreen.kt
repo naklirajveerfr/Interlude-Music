@@ -279,8 +279,11 @@ fun CachePlaylistScreen(
                     }
 
                     SongListItem(
+                        thumbnailSize = 44.dp,
                         song = song,
                         isActive = song.id == mediaMetadata?.id,
+                        // Only the waveform on the cover marks the playing song.
+                        showActiveHighlight = false,
                         isPlaying = isPlaying,
                         showInLibraryIcon = true,
                         trailingContent = {
@@ -308,8 +311,8 @@ fun CachePlaylistScreen(
                         },
                         modifier = Modifier
                             .padding(
-                                start = 16.dp,
-                                end = 16.dp,
+                                start = 5.dp,
+                                end = 5.dp,
                                 top = if (index == 0) 12.dp else 0.dp,
                                 bottom = 8.dp,
                             )

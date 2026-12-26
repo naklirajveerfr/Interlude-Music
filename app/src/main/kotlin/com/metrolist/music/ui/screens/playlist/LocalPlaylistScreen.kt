@@ -156,7 +156,6 @@ import com.metrolist.music.ui.menu.SelectionSongMenu
 import com.metrolist.music.ui.menu.SongMenu
 import com.metrolist.music.ui.screens.settings.DarkMode
 import com.metrolist.music.ui.utils.backToMain
-import com.metrolist.music.utils.makeTimeString
 import com.metrolist.music.utils.rememberEnumPreference
 import com.metrolist.music.utils.rememberPreference
 import com.metrolist.music.utils.reportException
@@ -555,8 +554,9 @@ fun LocalPlaylistScreen(
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
+                                title = stringResource(R.string.songs),
                             )
-                            if (editable) {
+                            if (editable && sortType == PlaylistSongSortType.CUSTOM) {
                                 IconButton(
                                     onClick = { locked = !locked },
                                     modifier = Modifier.padding(horizontal = 6.dp),
@@ -638,8 +638,11 @@ fun LocalPlaylistScreen(
 
                     val content: @Composable () -> Unit = {
                         SongListItem(
+                            thumbnailSize = 44.dp,
                             song = song.song,
                             isActive = song.song.id == mediaMetadata?.id,
+                            // Only the waveform on the cover marks the playing song.
+                            showActiveHighlight = false,
                             isPlaying = isPlaying,
                             showInLibraryIcon = true,
                             trailingContent = {
@@ -683,8 +686,8 @@ fun LocalPlaylistScreen(
                             modifier =
                                 Modifier
                                     .padding(
-                                        start = 16.dp,
-                                        end = 16.dp,
+                                        start = 5.dp,
+                                        end = 5.dp,
                                         top = if (index == 0) 12.dp else 0.dp,
                                         bottom = 8.dp,
                                     )
@@ -737,7 +740,7 @@ fun LocalPlaylistScreen(
                         )
                     }
 
-                    if (locked || inSelectMode || !swipeRemoveEnabled) {
+                    if (locked || sortType != PlaylistSongSortType.CUSTOM || inSelectMode || !swipeRemoveEnabled) {
                         Box(modifier = Modifier.animateItem()) {
                             content()
                         }
@@ -1150,6 +1153,15 @@ fun LocalPlaylistHeader(
                         }
         },
         modifier = modifier,
+        description = {
+            val description = onlinePlaylist?.description
+            if (!description.isNullOrBlank()) {
+                ExpandableText(
+                    text = description,
+                    collapsedMaxLines = 3,
+                )
+            }
+        },
         artworkOverlay = {
             if (editable) {
                             OverlayEditButton(
@@ -1209,19 +1221,38 @@ fun LocalPlaylistHeader(
                     playlist.songCount
                 }
             val nSongs = pluralStringResource(R.plurals.n_song, songCount, songCount)
-            val durationText = if (playlistLength > 0) makeTimeString(playlistLength * 1000L) else null
-            val metadataString = buildString {
-                append(nSongs)
-                if (durationText != null) {
-                    append(" ")
-                    append(durationText)
+            val totalMinutes = (playlistLength + 30) / 60
+            val durationText =
+                when {
+                    playlistLength <= 0 -> null
+                    totalMinutes >= 60 -> stringResource(R.string.playlist_duration_hours, totalMinutes / 60, totalMinutes % 60)
+                    else -> stringResource(R.string.playlist_duration_minutes, totalMinutes.coerceAtLeast(1))
                 }
-            }
             Text(
-                text = metadataString,
-                style = MaterialTheme.typography.bodySmall,
+                text = listOfNotNull(nSongs, durationText).joinToString(" • "),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
             )
+
+            // Playlists that only exist on this device are private.
+            if (playlist.playlist.browseId == null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.lock),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.playlist_private),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    )
+                }
+            }
 
             val onlineAuthor = onlinePlaylist?.author
             if (onlineAuthor != null) {
@@ -1255,15 +1286,6 @@ fun LocalPlaylistHeader(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-            }
-
-            val description = onlinePlaylist?.description
-            if (!description.isNullOrBlank()) {
-
-                ExpandableText(
-                    text = description,
-                    collapsedMaxLines = 3,
-                )
             }
         },
     ) {

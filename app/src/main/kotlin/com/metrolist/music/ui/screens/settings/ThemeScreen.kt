@@ -82,7 +82,9 @@ import com.metrolist.music.constants.ForceDynamicColorKey
 import com.metrolist.music.constants.PureBlackKey
 import com.metrolist.music.constants.PureBlackMiniPlayerKey
 import com.metrolist.music.constants.SelectedThemeColorKey
+import com.metrolist.music.ui.theme.CreamThemeColor
 import com.metrolist.music.ui.theme.DefaultThemeColor
+import com.metrolist.music.ui.theme.MonochromeThemeColor
 import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.music.utils.rememberEnumPreference
 import com.metrolist.music.utils.rememberPreference
@@ -94,6 +96,8 @@ data class ThemePalette(
 
 val PaletteColors = listOf(
     ThemePalette(R.string.palette_dynamic, Color.Transparent), // Sentinel for System/Dynamic colors
+    ThemePalette(R.string.palette_monochrome, MonochromeThemeColor),
+    ThemePalette(R.string.palette_cream, CreamThemeColor),
     ThemePalette(R.string.palette_crimson, Color(0xFFEC5464)), // Slightly shifted from DefaultThemeColor (0xFFED5564) to avoid conflict
     ThemePalette(R.string.palette_rose, Color(0xFFD81B60)),
     ThemePalette(R.string.palette_purple, Color(0xFF8E24AA)),
@@ -613,7 +617,7 @@ fun PaletteItem(
     val colorScheme = rememberDynamicColorScheme(
         seedColor = palette.seedColor,
         isDark = isSystemDark,
-        style = PaletteStyle.TonalSpot
+        style = if (palette.seedColor == MonochromeThemeColor) PaletteStyle.Monochrome else PaletteStyle.TonalSpot
     )
     
     val cornerRadius by animateDpAsState(
@@ -690,6 +694,16 @@ fun PaletteItem(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp)
+                )
+            }
+        } else if (palette.seedColor == CreamThemeColor) {
+            // The generated scheme doesn't look cream, so the swatch is drawn from fixed shades.
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawRect(color = Color(0xFFFBF9F5))
+                drawRect(color = Color(0xFFEFE9DF), topLeft = Offset(0f, size.height / 2))
+                drawRect(
+                    color = Color(0xFFD3CBBD),
+                    topLeft = Offset(size.width / 2, size.height / 2),
                 )
             }
         } else {

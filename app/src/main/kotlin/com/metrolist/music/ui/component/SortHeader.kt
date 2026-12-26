@@ -44,6 +44,8 @@ inline fun <reified T : Enum<T>> SortHeader(
     crossinline sortTypeText: (T) -> Int,
     modifier: Modifier = Modifier,
     showDescending: Boolean? = true,
+    // When set, the title is shown on the left and the sort controls move to the right.
+    title: String? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -51,9 +53,26 @@ inline fun <reified T : Enum<T>> SortHeader(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.padding(vertical = 8.dp),
     ) {
+        val sortColor =
+            if (title != null) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.primary
+
+        if (title != null) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                painter = painterResource(R.drawable.swap_vert),
+                contentDescription = null,
+                modifier = Modifier.padding(end = 8.dp).size(20.dp),
+            )
+        }
+
         Text(
             text = stringResource(sortTypeText(sortType)),
-            color = MaterialTheme.colorScheme.primary,
+            color = sortColor,
             style = MaterialTheme.typography.labelLarge,
             modifier =
             Modifier
@@ -104,8 +123,13 @@ inline fun <reified T : Enum<T>> SortHeader(
 
         if (sortType != PlaylistSongSortType.CUSTOM && showDescending == true) {
             ResizableIconButton(
-                icon = if (sortDescending) R.drawable.arrow_downward else R.drawable.arrow_upward,
-                color = MaterialTheme.colorScheme.primary,
+                icon =
+                when {
+                    title == null -> if (sortDescending) R.drawable.arrow_downward else R.drawable.arrow_upward
+                    sortDescending -> R.drawable.expand_more
+                    else -> R.drawable.expand_less
+                },
+                color = sortColor,
                 modifier =
                 Modifier
                     .size(32.dp)
