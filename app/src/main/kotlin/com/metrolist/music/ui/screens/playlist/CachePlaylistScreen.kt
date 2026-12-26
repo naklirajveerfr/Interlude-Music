@@ -7,6 +7,7 @@ package com.metrolist.music.ui.screens.playlist
 
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.layout.ContentScale
+import com.metrolist.music.ui.component.songSeparator
 import com.metrolist.music.ui.utils.resize
 import com.metrolist.music.ui.component.heroTopBarColors
 import com.metrolist.music.ui.component.PlaylistHeroHeader
@@ -306,6 +307,12 @@ fun CachePlaylistScreen(
                             }
                         },
                         modifier = Modifier
+                            .padding(
+                                start = 8.dp,
+                                end = 8.dp,
+                                top = if (index == 0) 12.dp else 0.dp,
+                            )
+                            .songSeparator(show = index > 0)
                             .fillMaxWidth()
                             .animateItem()
                             .combinedClickable(

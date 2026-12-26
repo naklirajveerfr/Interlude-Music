@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import com.metrolist.music.constants.AppBarHeight
+import com.metrolist.music.ui.component.songSeparator
 import com.metrolist.music.ui.utils.fadingEdge
 import com.metrolist.music.ui.utils.resize
 import androidx.compose.foundation.layout.ime
@@ -681,6 +682,12 @@ fun LocalPlaylistScreen(
                             },
                             modifier =
                                 Modifier
+                                    .padding(
+                                        start = 8.dp,
+                                        end = 8.dp,
+                                        top = if (index == 0) 12.dp else 0.dp,
+                                    )
+                                    .songSeparator(show = index > 0)
                                     .fillMaxWidth()
                                     .combinedClickable(
                                         onClick = {

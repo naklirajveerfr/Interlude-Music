@@ -69,6 +69,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.metrolist.music.ui.component.songSeparator
 import com.metrolist.music.ui.icons.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -295,6 +296,12 @@ fun OnlinePlaylistScreen(
                             isSelected = inSelectMode && songItem.id in selection,
                             modifier =
                                 Modifier
+                                    .padding(
+                                        start = 8.dp,
+                                        end = 8.dp,
+                                        top = if (index == 0) 12.dp else 0.dp,
+                                    )
+                                    .songSeparator(show = index > 0)
                                     .combinedClickable(
                                         enabled = !hideExplicit || !songItem.explicit,
                                         onClick = {

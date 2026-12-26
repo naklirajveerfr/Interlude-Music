@@ -1480,6 +1480,9 @@ class MusicService :
                 .build()
         createdPlayer = player
 
+        // Buffer the start of the next song while this one plays, so Next has audio ready.
+        player.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(PRELOAD_NEXT_DURATION_US))
+
         playerNormalizationProcessors[player] = normalizationProcessor
         playerSilenceProcessors[player] = silenceProcessor
         playerEqualizerProcessors[player] = eqProcessor
@@ -6199,6 +6202,7 @@ class MusicService :
         const val CHUNK_LENGTH = 512 * 1024L
         private const val PREFETCH_COUNT = 2
         private const val PREFETCH_DELAY_MS = 1_000L
+        private const val PRELOAD_NEXT_DURATION_US = 5_000_000L
         const val AUTOMIX_SKIP_EASE_MS = 20_000L
         const val BEAT_PREP_DELAY_MS = 300L
         const val LYRIC_MUTE_MAX_WAIT_MS = 8_000L

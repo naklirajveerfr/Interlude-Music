@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.music.R
@@ -55,6 +56,8 @@ import com.metrolist.music.ui.utils.fadingEdge
  * @param artwork fills the artwork area
  * @param artworkOverlay drawn above the artwork without fading (e.g. an edit button)
  * @param details extra information shown under the buttons
+ * @param artworkHeight portrait height of the artwork; square when null
+ * @param fadeHeight how far up from its bottom edge the artwork fades into the page
  */
 @Composable
 fun PlaylistHeroHeader(
@@ -64,6 +67,8 @@ fun PlaylistHeroHeader(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     artworkOverlay: @Composable BoxScope.() -> Unit = {},
+    artworkHeight: Dp? = null,
+    fadeHeight: Dp = 200.dp,
     details: @Composable ColumnScope.() -> Unit = {},
     artwork: @Composable BoxScope.() -> Unit,
 ) {
@@ -88,13 +93,19 @@ fun PlaylistHeroHeader(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .then(if (isLandscape) Modifier.height(280.dp) else Modifier.aspectRatio(1f)),
+                    .then(
+                        when {
+                            isLandscape -> Modifier.height(280.dp)
+                            artworkHeight != null -> Modifier.height(artworkHeight)
+                            else -> Modifier.aspectRatio(1f)
+                        },
+                    ),
         ) {
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .fadingEdge(bottom = 200.dp),
+                        .fadingEdge(bottom = fadeHeight),
                 content = artwork,
             )
             artworkOverlay()

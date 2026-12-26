@@ -340,6 +340,22 @@ internal suspend fun sampleCoverEdgeColors(
             .map { (x, y) -> Color(grid.getPixel(x, y)) }
     }
 
+/** Thin line along the top edge of a song row, used to separate it from the row above. */
+@Composable
+fun Modifier.songSeparator(show: Boolean): Modifier {
+    if (!show) return this
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    return drawBehind {
+        val inset = 16.dp.toPx()
+        drawLine(
+            color = color,
+            start = Offset(inset, 0f),
+            end = Offset(size.width - inset, 0f),
+            strokeWidth = 1.dp.toPx(),
+        )
+    }
+}
+
 @Composable
 inline fun ListItem(
     modifier: Modifier = Modifier,
