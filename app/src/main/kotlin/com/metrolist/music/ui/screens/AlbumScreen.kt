@@ -252,6 +252,7 @@ fun AlbumScreen(
                         item(key = "album_header") {
                             PlaylistHeroHeader(
                                 name = albumWithSongs.album.title,
+                                coverSize = 176.dp,
                                 onPlay = {
                                     if (!isListenTogetherGuest) {
                                         playerConnection.service.getAutomix(playlistId)

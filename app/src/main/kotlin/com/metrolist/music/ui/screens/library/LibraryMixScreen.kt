@@ -46,10 +46,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import com.metrolist.music.LocalDownloadUtil
-import com.metrolist.music.LocalDatabase
-import androidx.media3.exoplayer.offline.Download
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -227,40 +223,37 @@ fun LibraryMixScreen(
     val showCachedPlaylists = showCached && matchesNormalizedQuery(normalizedQuery, cachedPlaylist.playlist.name)
 
 
-    val database = LocalDatabase.current
-    val likedCount by remember { database.likedSongsCount() }.collectAsStateWithLifecycle(initialValue = 0)
-    val downloadUtil = LocalDownloadUtil.current
-    val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
-    val downloadedCount = remember(downloads) { downloads.values.count { it.state == Download.STATE_COMPLETED } }
-    val topCount = topSize.toString().toIntOrNull() ?: 50
     val likedCardTitle = stringResource(R.string.library_liked_songs)
     val downloadsCardTitle = stringResource(R.string.library_downloads)
     val cachedCardTitle = stringResource(R.string.cached_playlist)
     val topCardTitle = stringResource(R.string.my_top) + " $topSize"
-    val likedSubtitle = pluralStringResource(R.plurals.n_song, likedCount, likedCount)
-    val downloadsSubtitle = pluralStringResource(R.plurals.n_song, downloadedCount, downloadedCount)
-    val topSubtitle = pluralStringResource(R.plurals.n_song, topCount, topCount)
+    val localCardTitle = stringResource(R.string.library_local)
 
     val quickCards =
         buildList {
             if (showLikedPlaylist) {
-                add(LibraryQuickCard("liked", likedCardTitle, likedSubtitle, R.drawable.favorite_border) {
+                add(LibraryQuickCard("liked", likedCardTitle, R.drawable.favorite_border) {
                     navController.navigate("auto_playlist/liked")
                 })
             }
             if (showDownloadedPlaylist) {
-                add(LibraryQuickCard("downloaded", downloadsCardTitle, downloadsSubtitle, R.drawable.download) {
+                add(LibraryQuickCard("downloaded", downloadsCardTitle, R.drawable.download) {
                     navController.navigate("auto_playlist/downloaded")
                 })
             }
             if (showCachedPlaylists) {
-                add(LibraryQuickCard("cached", cachedCardTitle, null, R.drawable.cached) {
+                add(LibraryQuickCard("cached", cachedCardTitle, R.drawable.cached) {
                     navController.navigate("cache_playlist/cached")
                 })
             }
             if (showTopPlaylists) {
-                add(LibraryQuickCard("top", topCardTitle, topSubtitle, R.drawable.trending_up) {
+                add(LibraryQuickCard("top", topCardTitle, R.drawable.trending_up) {
                     navController.navigate("top_playlist/$topSize")
+                })
+            }
+            if (matchesNormalizedQuery(normalizedQuery, localCardTitle)) {
+                add(LibraryQuickCard("local", localCardTitle, R.drawable.local_folder) {
+                    navController.navigate("local_songs")
                 })
             }
         }
@@ -554,6 +547,15 @@ fun LibraryMixScreen(
                         }
                     }
 
+                    if (normalizedQuery.isBlank()) {
+                        item(
+                            key = "recently_played",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            LibraryRecentlyPlayed()
+                        }
+                    }
+
                     mixSections.forEach { (sectionTitle, sectionItems) ->
                     if (sectionTitle != null) {
                         item(
@@ -812,6 +814,16 @@ fun LibraryMixScreen(
                             contentType = CONTENT_TYPE_HEADER,
                         ) {
                             LibraryQuickCards(cards = quickCards, modifier = Modifier.animateItem())
+                        }
+                    }
+
+                    if (normalizedQuery.isBlank()) {
+                        item(
+                            key = "recently_played",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            LibraryRecentlyPlayed()
                         }
                     }
 

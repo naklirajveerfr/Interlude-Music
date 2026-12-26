@@ -85,6 +85,11 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.flac.FlacExtractor
+import androidx.media3.extractor.mp3.Mp3Extractor
+import androidx.media3.extractor.ogg.OggExtractor
+import androidx.media3.extractor.ts.AdtsExtractor
+import androidx.media3.extractor.wav.WavExtractor
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.mp4.FragmentedMp4Extractor
 import androidx.media3.extractor.mp4.Mp4Extractor
@@ -4227,6 +4232,7 @@ class MusicService :
 
     private suspend fun prefetchStream(mediaId: String) =
         withContext(Dispatchers.IO) {
+            if (LocalAwareDataSource.isLocal(mediaId)) return@withContext
             val contentLength = database.format(mediaId).first()?.contentLength
             if (contentLength != null &&
                 (downloadCache.isCached(mediaId, 0, contentLength) || playerCache.isCached(mediaId, 0, contentLength))
@@ -4430,14 +4436,29 @@ class MusicService :
         }
     }
 
+    private fun createLocalAwareFactory(remote: DataSource.Factory): DataSource.Factory {
+        val local = DefaultDataSource.Factory(this)
+        return DataSource.Factory { LocalAwareDataSource(local.createDataSource(), remote.createDataSource()) }
+    }
+
     private fun createMediaSourceFactory(
         normalizationProcessor: VolumeNormalizationAudioProcessor,
         playerProvider: () -> ExoPlayer?,
     ) =
         DefaultMediaSourceFactory(
-            createDataSourceFactory(normalizationProcessor, playerProvider),
+            createLocalAwareFactory(createDataSourceFactory(normalizationProcessor, playerProvider)),
             ExtractorsFactory {
-                arrayOf(MatroskaExtractor(), FragmentedMp4Extractor(), Mp4Extractor())
+                // The last five are for files on the device. MP3 sniffing is loose, so it goes last.
+                arrayOf(
+                    MatroskaExtractor(),
+                    FragmentedMp4Extractor(),
+                    Mp4Extractor(),
+                    OggExtractor(),
+                    FlacExtractor(),
+                    WavExtractor(),
+                    AdtsExtractor(),
+                    Mp3Extractor(),
+                )
             },
         )
 

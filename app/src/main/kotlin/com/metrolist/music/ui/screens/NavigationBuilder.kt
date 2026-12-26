@@ -37,6 +37,7 @@ import com.metrolist.music.ui.screens.library.LibraryScreen
 import com.metrolist.music.ui.screens.playlist.AutoPlaylistScreen
 import com.metrolist.music.ui.screens.playlist.CachePlaylistScreen
 import com.metrolist.music.ui.screens.playlist.LocalPlaylistScreen
+import com.metrolist.music.ui.screens.playlist.LocalSongsScreen
 import com.metrolist.music.ui.screens.playlist.OnlinePlaylistScreen
 import com.metrolist.music.ui.screens.playlist.TopPlaylistScreen
 import com.metrolist.music.ui.screens.podcast.OnlinePodcastScreen
@@ -327,6 +328,10 @@ fun NavGraphBuilder.navigationBuilder(
             ),
     ) {
         CachePlaylistScreen(navController)
+    }
+
+    composable(route = "local_songs") {
+        LocalSongsScreen(navController)
     }
 
     composable(

@@ -5,15 +5,11 @@
 
 package com.metrolist.music.ui.screens.search
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,15 +24,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,17 +38,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.metrolist.music.ui.icons.painterResource
@@ -67,9 +55,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import coil3.compose.AsyncImage
 import com.metrolist.music.LocalNavController
-import com.metrolist.music.db.entities.Song
 import com.metrolist.innertube.models.AlbumItem
 import com.metrolist.innertube.models.ArtistItem
 import com.metrolist.innertube.models.EpisodeItem
@@ -87,9 +73,7 @@ import com.metrolist.music.models.toMediaMetadata
 import com.metrolist.music.playback.queues.ListQueue
 import com.metrolist.music.playback.queues.YouTubeQueue
 import com.metrolist.music.ui.component.LocalMenuState
-import com.metrolist.music.ui.component.SongListItem
 import com.metrolist.music.ui.component.YouTubeListItem
-import com.metrolist.music.ui.menu.SongMenu
 import com.metrolist.music.ui.menu.YouTubeAlbumMenu
 import com.metrolist.music.ui.menu.YouTubeArtistMenu
 import com.metrolist.music.ui.menu.YouTubePlaylistMenu
@@ -100,28 +84,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
-import java.time.LocalDateTime
-import kotlin.random.Random
-
-private const val SUGGESTION_GAP_HOURS = 12L
-private const val SUGGESTION_COUNT = 8
-private const val SUGGESTION_POOL = 60
-
-/**
- * Picks this window's suggestions from the most played songs. The pool is split in two halves that
- * take turns, so a song shown in one 12 hour window sits out the next if there are enough songs.
- */
-private fun rotateSuggestions(
-    pool: List<Song>,
-    window: Long,
-): List<Song> {
-    val (turn, rest) = pool.partition { Math.floorMod(it.id.hashCode(), 2) == Math.floorMod(window, 2L).toInt() }
-    val order = { song: Song -> Random(window * 31 + song.id.hashCode()).nextInt() }
-    return (turn.sortedBy(order) + rest.sortedBy(order)).take(SUGGESTION_COUNT)
-}
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -145,27 +107,6 @@ fun OnlineSearchScreen(
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val viewState by viewModel.viewState.collectAsStateWithLifecycle()
-    val recentSongs by remember { database.recentlyPlayedSongs() }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    val recentRowState = rememberLazyListState()
-    // The cutoff is worked out again each time collection restarts, e.g. when the app is reopened.
-    val suggestedSongs by remember {
-        flow {
-            val now = LocalDateTime.now()
-            // Changes at midnight and at noon.
-            val window = now.toLocalDate().toEpochDay() * 2 + now.hour / 12
-            emitAll(
-                database
-                    .suggestedSongs(now.minusHours(SUGGESTION_GAP_HOURS), SUGGESTION_POOL)
-                    .map { rotateSuggestions(it, window) },
-            )
-        }
-    }.collectAsStateWithLifecycle(initialValue = emptyList())
-
-    LaunchedEffect(recentSongs.firstOrNull()?.id) {
-        if (recentSongs.isNotEmpty()) recentRowState.animateScrollToItem(0)
-    }
-
     val lazyListState = rememberLazyListState()
 
     val autoRadioQueue by rememberPreference(AutoRadioQueueKey, defaultValue = true)
@@ -438,70 +379,6 @@ fun OnlineSearchScreen(
                             .padding(vertical = 8.dp)
                             .animateItem(),
                 )
-            }
-        }
-
-        if (query.isEmpty()) {
-            val playSong: (Song) -> Unit = { song ->
-                if (song.id == mediaMetadata?.id) {
-                    playerConnection.togglePlayPause()
-                } else {
-                    playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
-                }
-                onDismiss()
-            }
-
-            songCardSection(
-                key = "recently_played",
-                title = R.string.recently_played,
-                songs = recentSongs,
-                rowState = recentRowState,
-                pureBlack = pureBlack,
-                onSongClick = playSong,
-            )
-
-            if (suggestedSongs.isNotEmpty()) {
-                item(key = "suggested_songs_header") {
-                    SongSectionTitle(title = R.string.suggestions, pureBlack = pureBlack)
-                }
-
-                items(suggestedSongs, key = { "suggested_song_${it.id}" }) { song ->
-                    val showMenu = {
-                        menuState.show {
-                            SongMenu(
-                                originalSong = song,
-                                onDismiss = {
-                                    menuState.dismiss()
-                                    onDismiss()
-                                },
-                            )
-                        }
-                    }
-
-                    SongListItem(
-                        song = song,
-                        isActive = song.id == mediaMetadata?.id,
-                        isPlaying = isPlaying,
-                        trailingContent = {
-                            IconButton(onClick = showMenu) {
-                                Icon(
-                                    painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        modifier =
-                            Modifier
-                                .combinedClickable(
-                                    onClick = { playSong(song) },
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        showMenu()
-                                    },
-                                ).background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
-                                .animateItem(),
-                    )
-                }
             }
         }
 
@@ -833,93 +710,5 @@ fun SuggestionItem(
                 contentDescription = null,
             )
         }
-    }
-}
-
-private fun LazyListScope.songCardSection(
-    key: String,
-    @StringRes title: Int,
-    songs: List<Song>,
-    rowState: LazyListState,
-    pureBlack: Boolean,
-    onSongClick: (Song) -> Unit,
-) {
-    if (songs.isEmpty()) return
-
-    item(key = "${key}_header") {
-        SongSectionTitle(title = title, pureBlack = pureBlack)
-    }
-
-    item(key = "${key}_row") {
-        LazyRow(
-            state = rowState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface),
-        ) {
-            items(songs, key = { it.id }) { song ->
-                SongCard(
-                    song = song,
-                    onClick = { onSongClick(song) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SongSectionTitle(
-    @StringRes title: Int,
-    pureBlack: Boolean,
-) {
-    Text(
-        text = stringResource(title),
-        style = MaterialTheme.typography.titleMedium,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-    )
-}
-
-@Composable
-private fun SongCard(
-    song: Song,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier =
-            modifier
-                .width(150.dp)
-                .clickable(onClick = onClick),
-    ) {
-        AsyncImage(
-            model = song.song.thumbnailUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier =
-                Modifier
-                    .size(150.dp)
-                    .clip(RoundedCornerShape(24.dp)),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = song.song.title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = song.orderedArtists.joinToString { it.name },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
