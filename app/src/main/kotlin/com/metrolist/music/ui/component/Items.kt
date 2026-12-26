@@ -641,6 +641,7 @@ fun SongListItem(
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     isSwipeable: Boolean = true,
+    showActiveHighlight: Boolean = true,
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) {
     val artistNameAliases = LocalArtistNameAliases.current
@@ -691,7 +692,7 @@ fun SongListItem(
              trailingContent = trailingContent,
              modifier = modifier,
              isSelected = isSelected,
-             isActive = isActive,
+             isActive = isActive && showActiveHighlight,
              activeBackdropUrl = song.song.thumbnailUrl,
          )
      }

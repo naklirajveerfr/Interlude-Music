@@ -140,8 +140,8 @@ fun PlaylistHeroHeader(
             OutlinedButton(
                 onClick = onMore,
                 shape = CircleShape,
-                contentPadding = PaddingValues(horizontal = 24.dp),
-                modifier = Modifier.height(40.dp),
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.more_vert),

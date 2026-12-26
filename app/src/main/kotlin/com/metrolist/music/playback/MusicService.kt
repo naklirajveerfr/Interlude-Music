@@ -247,6 +247,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -555,6 +556,8 @@ class MusicService :
 
     // URL cache for stream URLs - class-level so it can be invalidated on errors
     private val songUrlCache = StreamUrlCache()
+    private var prefetchJob: Job? = null
+    private val prefetchedIds: MutableSet<String> = Collections.synchronizedSet(mutableSetOf<String>())
 
     // Tracks mediaIds for which a recoverSong() coroutine is currently in flight.
     //
@@ -863,6 +866,9 @@ class MusicService :
                     }
 
                     Timber.tag(TAG).i("QUALITY CHANGED: $oldQuality -> $newQuality")
+                    prefetchJob?.cancel()
+                    prefetchedIds.forEach(songUrlCache::invalidate)
+                    prefetchedIds.clear()
 
                     val mediaId = player.currentMediaItem?.mediaId ?: return@collect
                     val currentPosition = player.currentPosition
@@ -1451,12 +1457,12 @@ class MusicService :
                 )
                 .setRenderersFactory(createRenderersFactory(normalizationProcessor, eqProcessor, bassProcessor, silenceProcessor, vocalProcessor, mixFxProcessor, useAudioTrackPlaybackParams))
                 .setLoadControl(
-                    // Start playback once ~750ms is buffered (media3's default is 1000ms) so first
-                    // audio is audible a touch sooner. min/max/after-rebuffer match the media3 1.x
+                    // Start playback once ~250ms is buffered (media3's default is 1000ms) so first
+                    // audio is audible sooner. min/max/after-rebuffer match the media3 1.x
                     // defaults (50s / 50s / 2000ms) so buffering and post-stall recovery are unchanged.
                     DefaultLoadControl
                         .Builder()
-                        .setBufferDurationsMs(50_000, 50_000, 750, 2_000)
+                        .setBufferDurationsMs(50_000, 50_000, 250, 2_000)
                         .build(),
                 )
                 .setHandleAudioBecomingNoisy(true)
@@ -3051,6 +3057,16 @@ class MusicService :
             currentMediaMetadata.value = player.currentMetadata
         }
 
+        if (events.containsAny(
+                Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_TIMELINE_CHANGED,
+                Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                Player.EVENT_REPEAT_MODE_CHANGED,
+            )
+        ) {
+            scheduleStreamPrefetch()
+        }
+
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED)) {
             updateWidgetUI(player.isPlaying)
             if (player.isPlaying) {
@@ -4137,6 +4153,119 @@ class MusicService :
         }
     }
 
+    private fun saveStreamFormat(
+        mediaId: String,
+        playback: InnerTubeXPlayer.PlaybackData,
+    ) {
+        val format = playback.format
+        format.contentLength?.let { contentLength ->
+            database.query {
+                upsert(
+                    FormatEntity(
+                        id = mediaId,
+                        itag = format.itag,
+                        mimeType = format.mimeType.substringBefore(";"),
+                        codecs =
+                            format.mimeType
+                                .substringAfter("codecs=", missingDelimiterValue = "")
+                                .substringBefore(";")
+                                .trim()
+                                .removeSurrounding("\""),
+                        bitrate = format.bitrate,
+                        sampleRate = format.audioSampleRate,
+                        contentLength = contentLength,
+                        loudnessDb = playback.audioConfig?.loudnessDb,
+                        perceptualLoudnessDb = playback.audioConfig?.perceptualLoudnessDb,
+                        playbackUrl = playback.playbackTracking?.videostatsPlaybackUrl?.baseUrl,
+                    ),
+                )
+            }
+        } ?: Timber.tag(TAG).w("Skipping format persistence without content length for $mediaId")
+    }
+
+    /** The next songs in the order Next plays them, following shuffle and repeat-all. */
+    private fun upcomingMediaIds(): List<String> {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return emptyList()
+        val repeatMode =
+            if (player.repeatMode == REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else player.repeatMode
+        val current = player.currentMediaItemIndex
+        var index = current
+        val ids = mutableListOf<String>()
+        repeat(PREFETCH_COUNT) {
+            index = timeline.getNextWindowIndex(index, repeatMode, player.shuffleModeEnabled)
+            if (index == C.INDEX_UNSET || index == current) return ids
+            ids += player.getMediaItemAt(index).mediaId
+        }
+        return ids
+    }
+
+    /** Fetches the stream URLs of the next songs ahead of time, so skipping to them starts sooner. */
+    private fun scheduleStreamPrefetch() {
+        prefetchJob?.cancel()
+        prefetchJob =
+            scope.launch {
+                // Let the queue settle, and give the current song's own request a head start.
+                delay(PREFETCH_DELAY_MS)
+                if (castConnectionHandler?.isCasting?.value == true || !isNetworkConnected.value) return@launch
+                for (mediaId in upcomingMediaIds()) {
+                    if (songUrlCache[mediaId] != null || mediaId in bypassCacheForQualityChange) continue
+                    try {
+                        prefetchStream(mediaId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Only a head start: playback fetches the stream itself if this fails.
+                        Timber.tag(TAG).w(e, "Failed to prefetch $mediaId")
+                    }
+                }
+            }
+    }
+
+    private suspend fun prefetchStream(mediaId: String) =
+        withContext(Dispatchers.IO) {
+            val contentLength = database.format(mediaId).first()?.contentLength
+            if (contentLength != null &&
+                (downloadCache.isCached(mediaId, 0, contentLength) || playerCache.isCached(mediaId, 0, contentLength))
+            ) {
+                return@withContext
+            }
+
+            val generation = songUrlCache.generation(mediaId)
+            val song = database.songEntity(mediaId)
+            val playback =
+                InnerTubeXPlayer
+                    .playerResponseForPlayback(
+                        mediaId,
+                        audioQuality = audioQuality,
+                        connectivityManager = connectivityManager,
+                        contentHints = ContentHints(isExplicit = song?.explicit, isUploaded = song?.isUploaded),
+                    ).getOrNull() ?: return@withContext
+            // A newer queue has replaced this prefetch while the request was running.
+            ensureActive()
+
+            saveStreamFormat(mediaId, playback)
+            val stored =
+                songUrlCache.put(
+                    mediaId = mediaId,
+                    url = playback.streamUrl,
+                    requestHeaders = playback.streamHeaders,
+                    clientName = playback.streamClient,
+                    expiresInSeconds = playback.streamExpiresInSeconds,
+                    requireBoundedRange = playback.requireBoundedRange,
+                    rangeChunkSizeBytes = playback.rangeChunkSizeBytes,
+                    useRangeChunks = playback.useRangeChunks,
+                    expectedGeneration = generation,
+                )
+            if (stored) {
+                prefetchedIds.add(mediaId)
+                playback.playbackTracking?.videostatsPlaybackUrl?.baseUrl?.let {
+                    playbackUrlCache[cacheKey(mediaId)] = it
+                }
+                PlaybackDebugLog.add("Prefetched stream: $mediaId")
+            }
+        }
+
     private fun createDataSourceFactory(
         normalizationProcessor: VolumeNormalizationAudioProcessor,
         playerProvider: () -> ExoPlayer?,
@@ -4257,29 +4386,7 @@ class MusicService :
                     perceptualLoudnessDb = perceptualLoudnessDb,
                 )
 
-                format.contentLength?.let { contentLength ->
-                    database.query {
-                        upsert(
-                            FormatEntity(
-                                id = mediaId,
-                                itag = format.itag,
-                                mimeType = format.mimeType.substringBefore(";"),
-                                codecs =
-                                    format.mimeType
-                                        .substringAfter("codecs=", missingDelimiterValue = "")
-                                        .substringBefore(";")
-                                        .trim()
-                                        .removeSurrounding("\""),
-                                bitrate = format.bitrate,
-                                sampleRate = format.audioSampleRate,
-                                contentLength = contentLength,
-                                loudnessDb = loudnessDb,
-                                perceptualLoudnessDb = perceptualLoudnessDb,
-                                playbackUrl = nonNullPlayback.playbackTracking?.videostatsPlaybackUrl?.baseUrl,
-                            ),
-                        )
-                    }
-                } ?: Timber.tag(TAG).w("Skipping format persistence without content length for $mediaId")
+                saveStreamFormat(mediaId, nonNullPlayback)
                 recoverSongDeduped(mediaId, nonNullPlayback)
 
                 if (bypassCacheForQualityChange.remove(mediaId)) {
@@ -6090,6 +6197,8 @@ class MusicService :
         const val NOTIFICATION_ID = 888
         const val ERROR_CODE_NO_STREAM = 1000001
         const val CHUNK_LENGTH = 512 * 1024L
+        private const val PREFETCH_COUNT = 2
+        private const val PREFETCH_DELAY_MS = 1_000L
         const val AUTOMIX_SKIP_EASE_MS = 20_000L
         const val BEAT_PREP_DELAY_MS = 300L
         const val LYRIC_MUTE_MAX_WAIT_MS = 8_000L
