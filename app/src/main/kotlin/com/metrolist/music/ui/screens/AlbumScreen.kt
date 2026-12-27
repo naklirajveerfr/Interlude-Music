@@ -19,13 +19,18 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.derivedStateOf
 import com.metrolist.music.extensions.toMediaItem
 import com.metrolist.music.playback.queues.ListQueue
-import com.metrolist.music.ui.component.PlaylistHeroHeader
 import com.metrolist.music.ui.component.heroTopBarColors
-import com.metrolist.music.ui.component.songSeparator
 import com.metrolist.music.ui.theme.rememberCoverPageColor
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.media3.exoplayer.offline.DownloadService
+import com.metrolist.music.playback.ExoDownloadService
+import com.metrolist.music.ui.component.AlbumHeader
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -64,7 +69,6 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.metrolist.music.ui.icons.painterResource
@@ -76,7 +80,6 @@ import androidx.compose.ui.util.fastForEachReversed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.media3.exoplayer.offline.Download
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
 import com.metrolist.music.LocalDatabase
 import com.metrolist.music.LocalDownloadUtil
 import com.metrolist.music.LocalListenTogetherManager
@@ -87,7 +90,6 @@ import com.metrolist.music.constants.HideExplicitKey
 import com.metrolist.music.constants.HideVideoSongsKey
 import com.metrolist.music.db.entities.Album
 import com.metrolist.music.playback.queues.LocalAlbumRadio
-import com.metrolist.music.ui.component.ClickableArtistText
 import com.metrolist.music.ui.component.IconButton
 import com.metrolist.music.ui.component.LocalMenuState
 import com.metrolist.music.ui.component.NavigationTitle
@@ -98,8 +100,6 @@ import com.metrolist.music.ui.menu.SelectionSongMenu
 import com.metrolist.music.ui.menu.SongMenu
 import com.metrolist.music.ui.menu.YouTubeAlbumMenu
 import com.metrolist.music.ui.utils.backToMain
-import com.metrolist.music.ui.utils.resize
-import com.metrolist.music.utils.makeTimeString
 import com.metrolist.music.utils.rememberPreference
 import com.metrolist.music.viewmodels.AlbumViewModel
 
@@ -126,6 +126,7 @@ fun AlbumScreen(
     val playlistId by viewModel.playlistId.collectAsStateWithLifecycle()
     val albumWithSongs by viewModel.albumWithSongs.collectAsStateWithLifecycle()
     val otherVersions by viewModel.otherVersions.collectAsStateWithLifecycle()
+    val description by viewModel.description.collectAsStateWithLifecycle()
     val hideExplicit by rememberPreference(key = HideExplicitKey, defaultValue = false)
     val hideVideoSongs by rememberPreference(key = HideVideoSongsKey, defaultValue = false)
 
@@ -250,9 +251,11 @@ fun AlbumScreen(
                     val albumWithSongs = albumWithSongs
                     if (albumWithSongs != null && albumWithSongs.songs.isNotEmpty()) {
                         item(key = "album_header") {
-                            PlaylistHeroHeader(
-                                name = albumWithSongs.album.title,
-                                coverSize = 176.dp,
+                            AlbumHeader(
+                                album = albumWithSongs,
+                                pageColor = pageColor,
+                                description = description,
+                                downloadState = downloadState,
                                 onPlay = {
                                     if (!isListenTogetherGuest) {
                                         playerConnection.service.getAutomix(playlistId)
@@ -273,52 +276,21 @@ fun AlbumScreen(
                                         )
                                     }
                                 },
-                                onMore = {
-                                    menuState.show {
-                                        AlbumMenu(
-                                            originalAlbum =
-                                                Album(
-                                                    albumWithSongs.album,
-                                                    albumWithSongs.artists,
-                                                ),
-                                            onDismiss = menuState::dismiss,
-                                        )
+                                onDownload = {
+                                    if (downloadState == Download.STATE_STOPPED) {
+                                        albumWithSongs.songs.forEach { downloadUtil.download(it) }
+                                    } else {
+                                        albumWithSongs.songs.forEach { song ->
+                                            DownloadService.sendRemoveDownload(
+                                                context,
+                                                ExoDownloadService::class.java,
+                                                song.id,
+                                                false,
+                                            )
+                                        }
                                     }
                                 },
-                                details = {
-                                    ClickableArtistText(
-                                        artists = albumWithSongs.artists,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = Int.MAX_VALUE,
-                                    )
-
-                                    val totalDuration = albumWithSongs.songs.sumOf { it.song.duration }
-                                    val nSongs =
-                                        pluralStringResource(
-                                            R.plurals.n_song,
-                                            albumWithSongs.songs.size,
-                                            albumWithSongs.songs.size,
-                                        )
-                                    Text(
-                                        text =
-                                            listOfNotNull(
-                                                albumWithSongs.album.year?.toString(),
-                                                nSongs,
-                                                if (totalDuration > 0) makeTimeString(totalDuration * 1000L) else null,
-                                            ).joinToString(" • "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                                    )
-                                },
-                            ) {
-                                AsyncImage(
-                                    model = albumWithSongs.album.thumbnailUrl?.resize(1200, 1200),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
+                            )
                         }
 
                         if (filteredSongs.isNotEmpty()) {
@@ -341,7 +313,9 @@ fun AlbumScreen(
                                     isPlaying = isPlaying,
                                     // Only the waveform in place of the track number marks the playing song.
                                     showActiveHighlight = false,
-                                    showInLibraryIcon = true,
+                                    showDownloadIcon = true,
+                                    showLikedIcon = false,
+                                    subtitleOverride = song.orderedArtists.joinToString { it.name },
                                     trailingContent = {
                                         if (inSelectMode) {
                                             Checkbox(
@@ -368,12 +342,8 @@ fun AlbumScreen(
                                     },
                                     modifier =
                                         Modifier
-                                            .padding(
-                                                start = 8.dp,
-                                                end = 8.dp,
-                                                top = if (index == 0) 12.dp else 0.dp,
-                                            )
-                                            .songSeparator(show = index > 0)
+                                            .padding(horizontal = 8.dp)
+                                            .trackSeparator(show = index > 0)
                                             .fillMaxWidth()
                                             .animateItem()
                                             .combinedClickable(
@@ -483,6 +453,13 @@ fun AlbumScreen(
                             IconButton(
                                 onClick = { navController.navigateUp() },
                                 onLongClick = { navController.backToMain() },
+                                modifier =
+                                    Modifier
+                                        .padding(start = 4.dp)
+                                        .background(
+                                            if (transparentAppBar) Color.Black.copy(alpha = 0.35f) else Color.Transparent,
+                                            CircleShape,
+                                        ),
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.arrow_back),
@@ -525,7 +502,17 @@ fun AlbumScreen(
                                 )
                             }
                         } else {
-                            albumWithSongs?.album?.let { album ->
+                            albumWithSongs?.let { current ->
+                                val album = current.album
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .padding(end = 8.dp)
+                                            .background(
+                                                if (transparentAppBar) Color.Black.copy(alpha = 0.35f) else Color.Transparent,
+                                                CircleShape,
+                                            ),
+                                ) {
                                 IconButton(
                                     onClick = {
                                         database.query {
@@ -547,11 +534,42 @@ fun AlbumScreen(
                                             },
                                     )
                                 }
+                                IconButton(
+                                    onClick = {
+                                        menuState.show {
+                                            AlbumMenu(
+                                                originalAlbum = Album(current.album, current.artists),
+                                                onDismiss = menuState::dismiss,
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.more_vert),
+                                        contentDescription = null,
+                                    )
+                                }
+                                }
                             }
                         }
                     },
                 )
             }
         }
+    }
+}
+
+/** Line between tracks that starts after the track number. */
+@Composable
+private fun Modifier.trackSeparator(show: Boolean): Modifier {
+    if (!show) return this
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    return drawBehind {
+        drawLine(
+            color = color,
+            start = Offset(68.dp.toPx(), 0f),
+            end = Offset(size.width - 8.dp.toPx(), 0f),
+            strokeWidth = 1.dp.toPx(),
+        )
     }
 }

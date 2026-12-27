@@ -1230,4 +1230,11 @@
     <string name="local_songs_permission">Allow access to audio files to show the music on this device</string>
     <string name="local_songs_allow">Allow access</string>
     <string name="local_songs_empty">No music found on this device</string>
+    <string name="album_type">Album</string>
+    <string name="album_more">More</string>
+    <string name="album_less">Less</string>
+    <plurals name="n_track">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
 </resources>

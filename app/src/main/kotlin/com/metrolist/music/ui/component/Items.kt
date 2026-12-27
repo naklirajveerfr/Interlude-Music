@@ -268,7 +268,7 @@ private fun ArtistLinksText(
 private const val AMBIENT_SAMPLE_W = 16
 private const val AMBIENT_EDGE_COLS = 8
 
-/** Colours down the cover's right edge, top to bottom. They are spread sideways from the cover as the playing row's ambient light. */
+/** Colours down the cover's right edge, top to bottom. They are spread sideways from the cover as the mini player's ambient light. */
 @PublishedApi
 internal suspend fun sampleAmbientColors(
     context: Context,
@@ -366,58 +366,16 @@ inline fun ListItem(
     isSelected: Boolean? = false,
     isActive: Boolean = false,
     isAvailable: Boolean = true,
-    activeBackdropUrl: String? = null,
 ) {
-    // Only the playing row samples its cover, so the other rows stay free.
-    val ambientUrl = activeBackdropUrl?.takeIf { it.isNotEmpty() && isActive && isSelected != true && LocalFrostedUi.current }
-    val ambient =
-        if (ambientUrl != null) {
-            val context = LocalContext.current
-            produceState<List<Color>?>(null, ambientUrl) { value = sampleAmbientColors(context, ambientUrl) }.value
-        } else {
-            null
-        }
-    val frost = MaterialTheme.colorScheme.surface
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = if (isActive) {
-            modifier // playing highlight
+        // The playing row gets no highlight of its own; the animation on its cover marks it.
+        modifier = if (isActive && isSelected == true) {
+            modifier // playing and selected
                 .height(ListItemHeight)
                 .padding(horizontal = 8.dp)
                 .clip(RoundedCornerShape(11.dp))
-                .then(
-                    if (isSelected == true) {
-                        Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
-                    } else if (ambient != null) {
-                        Modifier
-                            .drawBehind {
-                                drawRect(
-                                    Brush.horizontalGradient(
-                                        0f to frost.copy(alpha = 0.3f),
-                                        1f to Color.Transparent,
-                                    ),
-                                )
-                                val thumbEdge = ((6 + 6).dp + ListThumbnailSize).toPx()
-                                drawAmbientLight(ambient, thumbEdge)
-                            }.border(
-                                1.dp,
-                                Brush.horizontalGradient(
-                                    listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.1f), Color.Transparent),
-                                ),
-                                RoundedCornerShape(11.dp),
-                            )
-                    } else {
-                        val glow = MaterialTheme.colorScheme.primary
-                        Modifier.background(
-                            Brush.horizontalGradient(
-                                0f to glow.copy(alpha = 0.45f),
-                                0.35f to glow.copy(alpha = 0.22f),
-                                0.7f to glow.copy(alpha = 0.06f),
-                                1f to Color.Transparent,
-                            )
-                        )
-                    }
-                )
+                .background(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
         } else if (isSelected == true) {
             modifier // inactive selected
                 .height(ListItemHeight)
@@ -522,7 +480,6 @@ fun ListItem(
     trailingContent: @Composable RowScope.() -> Unit = {},
     isSelected: Boolean? = false,
     isActive: Boolean = false,
-    activeBackdropUrl: String? = null,
 ) = ListItem(
     title = title,
     subtitle = {
@@ -543,7 +500,6 @@ fun ListItem(
     modifier = modifier,
     isSelected = isSelected,
     isActive = isActive,
-    activeBackdropUrl = activeBackdropUrl,
 )
 
 @Composable
@@ -710,7 +666,6 @@ fun SongListItem(
              modifier = modifier,
              isSelected = isSelected,
              isActive = isActive && showActiveHighlight,
-             activeBackdropUrl = song.song.thumbnailUrl,
          )
      }
 
@@ -1265,7 +1220,6 @@ fun MediaMetadataListItem(
         trailingContent = trailingContent,
         modifier = modifier,
         isActive = isActive,
-        activeBackdropUrl = mediaMetadata.thumbnailUrl,
     )
 }
 
@@ -1369,7 +1323,6 @@ fun YouTubeListItem(
             trailingContent = trailingContent,
             modifier = modifier,
             isActive = isActive && showActiveHighlight,
-            activeBackdropUrl = if (item is SongItem) item.thumbnail else null,
         )
     }
 

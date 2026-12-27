@@ -34,6 +34,7 @@ constructor(
             .albumWithSongs(albumId)
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     var otherVersions = MutableStateFlow<List<AlbumItem>>(emptyList())
+    val description = MutableStateFlow<String?>(null)
 
     init {
         viewModelScope.launch {
@@ -43,6 +44,7 @@ constructor(
                 .onSuccess {
                     playlistId.value = it.album.playlistId
                     otherVersions.value = it.otherVersions
+                    description.value = it.description
                     database.transaction {
                         if (album == null) {
                             insert(it)

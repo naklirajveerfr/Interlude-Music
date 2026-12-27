@@ -40,7 +40,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.music.R
 import com.metrolist.music.constants.AppBarHeight
@@ -64,7 +63,6 @@ fun PlaylistHeroHeader(
     onShuffle: () -> Unit,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
-    coverSize: Dp = 136.dp,
     artworkOverlay: @Composable BoxScope.() -> Unit = {},
     description: @Composable ColumnScope.() -> Unit = {},
     details: @Composable ColumnScope.() -> Unit = {},
@@ -107,7 +105,7 @@ fun PlaylistHeroHeader(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Box(modifier = Modifier.size(coverSize)) {
+                Box(modifier = Modifier.size(136.dp)) {
                     Box(
                         modifier =
                             Modifier

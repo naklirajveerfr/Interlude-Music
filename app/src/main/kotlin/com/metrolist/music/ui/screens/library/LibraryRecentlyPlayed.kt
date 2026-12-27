@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -56,12 +57,12 @@ fun LibraryRecentlyPlayed(modifier: Modifier = Modifier) {
 
     if (songs.isEmpty()) return
 
-    Column(modifier) {
+    Column(modifier.padding(bottom = 12.dp)) {
         NavigationTitle(title = stringResource(R.string.recently_played))
         LazyRow(
             state = rowState,
             contentPadding = PaddingValues(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             items(songs, key = { it.id }) { song ->
                 RecentSongCard(
@@ -89,7 +90,7 @@ private fun RecentSongCard(
     Column(
         modifier =
             Modifier
-                .width(130.dp)
+                .width(96.dp)
                 .clickable(onClick = onClick),
     ) {
         AsyncImage(
@@ -98,19 +99,19 @@ private fun RecentSongCard(
             contentScale = ContentScale.Crop,
             modifier =
                 Modifier
-                    .size(130.dp)
-                    .clip(RoundedCornerShape(24.dp)),
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(16.dp)),
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = song.song.title,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = song.orderedArtists.joinToString { it.name },
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

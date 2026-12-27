@@ -72,7 +72,7 @@ fun ListTextScreen(navController: NavController) {
     val database = LocalDatabase.current
     val previewSongs by remember(database) { database.mostListenedSongsWithCover(4) }
         .collectAsStateWithLifecycle(initialValue = null)
-    // The tapped row gets the playing highlight, so the ambient light can be seen with each cover.
+    // The tapped row shows as playing.
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
 
     Column(

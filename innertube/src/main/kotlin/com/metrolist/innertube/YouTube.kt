@@ -541,6 +541,20 @@ object YouTube {
                 return@runCatching AlbumPage(
                     album = resolvedAlbum,
                     songs = albumSongsList,
+                    description =
+                        response.contents.twoColumnBrowseResultsRenderer.tabs
+                            .firstOrNull()
+                            ?.tabRenderer
+                            ?.content
+                            ?.sectionListRenderer
+                            ?.contents
+                            ?.firstOrNull()
+                            ?.musicResponsiveHeaderRenderer
+                            ?.description
+                            ?.musicDescriptionShelfRenderer
+                            ?.description
+                            ?.runs
+                            ?.joinToString("") { it.text },
                     otherVersions =
                         response.contents.twoColumnBrowseResultsRenderer.secondaryContents
                             ?.sectionListRenderer

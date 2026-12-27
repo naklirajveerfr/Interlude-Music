@@ -974,6 +974,8 @@ class MainActivity : FragmentActivity() {
                     appBarScrollBehavior(
                         canScroll = {
                             !inSearchScreen &&
+                                // Library keeps its top bar, so the category pills can sit under it.
+                                navController.currentDestination?.route != Screens.Library.route &&
                                 (playerBottomSheetState.isCollapsed || playerBottomSheetState.isDismissed)
                         },
                     )
