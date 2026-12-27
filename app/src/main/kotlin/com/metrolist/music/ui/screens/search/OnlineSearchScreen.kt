@@ -138,6 +138,13 @@ fun OnlineSearchScreen(
                 .fillMaxSize()
                 .background(Color.Transparent),
     ) {
+        // New releases and charts fill the page until something is typed
+        if (query.isEmpty()) {
+            item(key = "discover") {
+                SearchDiscover()
+            }
+        }
+
         // Show parsed URL item at the top if present
         if (viewState.isUrlQuery && viewState.parsedUrlItem != null) {
             item(key = "parsed_url_header") {
