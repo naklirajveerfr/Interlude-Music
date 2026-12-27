@@ -34,9 +34,6 @@ constructor(
     private val _newReleaseAlbums = MutableStateFlow<List<AlbumItem>>(emptyList())
     val newReleaseAlbums = _newReleaseAlbums.asStateFlow()
 
-    private val _loadFinished = MutableStateFlow(false)
-    val loadFinished = _loadFinished.asStateFlow()
-
     init {
         viewModelScope.launch {
             YouTube
@@ -71,7 +68,6 @@ constructor(
                 }.onFailure {
                     reportException(it)
                 }
-            _loadFinished.value = true
         }
     }
 }

@@ -83,6 +83,7 @@ fun NavGraphBuilder.navigationBuilder(
     latestVersionName: String,
     activity: Activity,
     snackbarHostState: SnackbarHostState,
+    onSearchTypingChanged: (Boolean) -> Unit,
 ) {
     composable(Screens.Home.route) {
         // Use the activity's HomeViewModel so refreshes started from MainActivity (e.g. after onboarding) reach this screen
@@ -106,7 +107,8 @@ fun NavGraphBuilder.navigationBuilder(
             }
         SearchScreen(
             pureBlack = pureBlack,
-            savedStateHandle = backStackEntry.savedStateHandle
+            savedStateHandle = backStackEntry.savedStateHandle,
+            onSearchTypingChanged = onSearchTypingChanged,
         )
     }
 
@@ -193,7 +195,8 @@ fun NavGraphBuilder.navigationBuilder(
         },
     ) { backStackEntry ->
         OnlineSearchResult(
-            savedStateHandle = backStackEntry.savedStateHandle
+            savedStateHandle = backStackEntry.savedStateHandle,
+            onSearchTypingChanged = onSearchTypingChanged,
         )
 
     }

@@ -86,6 +86,7 @@ import com.metrolist.innertube.models.YTItem
 import com.metrolist.music.LocalDatabase
 import com.metrolist.music.LocalPlayerConnection
 import com.metrolist.music.R
+import com.metrolist.music.constants.AppBarHeight
 import com.metrolist.music.constants.AutoRadioQueueKey
 import com.metrolist.music.constants.HideVideoSongsKey
 import com.metrolist.music.constants.MiniPlayerBottomSpacing
@@ -120,7 +121,8 @@ import kotlinx.coroutines.launch
 fun OnlineSearchResult(
     viewModel: OnlineSearchViewModel = hiltViewModel(),
     pureBlack: Boolean = false,
-    savedStateHandle: SavedStateHandle? = null
+    savedStateHandle: SavedStateHandle? = null,
+    onSearchTypingChanged: (Boolean) -> Unit,
 ) {
     val navController = LocalNavController.current
     val database = LocalDatabase.current
@@ -172,6 +174,9 @@ fun OnlineSearchResult(
 
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(decodedQuery, TextRange(decodedQuery.length)))
+    }
+    LaunchedEffect(query) {
+        onSearchTypingChanged(query.text.isNotEmpty())
     }
 
     val onSearch: (String) -> Unit =
@@ -365,7 +370,8 @@ fun OnlineSearchResult(
             Modifier
                 .fillMaxSize()
                 .background(Color.Transparent)
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                .padding(top = AppBarHeight),
     ) {
         // Google-style SearchBar with Material 3 design
         OutlinedTextField(

@@ -5,6 +5,11 @@
 
 package com.metrolist.music.ui.screens.search
 
+import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.platform.LocalConfiguration
+import com.metrolist.music.ui.component.NavigationTitle
+import com.metrolist.music.viewmodels.SearchBrowseViewModel
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -94,6 +99,7 @@ fun OnlineSearchScreen(
     onDismiss: () -> Unit,
     pureBlack: Boolean,
     viewModel: OnlineSearchSuggestionViewModel = hiltViewModel(),
+    browseViewModel: SearchBrowseViewModel = hiltViewModel(),
 ) {
     val navController = LocalNavController.current
     val database = LocalDatabase.current
@@ -108,6 +114,9 @@ fun OnlineSearchScreen(
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val viewState by viewModel.viewState.collectAsStateWithLifecycle()
     val lazyListState = rememberLazyListState()
+    val browseSections by browseViewModel.sections.collectAsStateWithLifecycle()
+    val covers by browseViewModel.covers.collectAsStateWithLifecycle()
+    val cardsPerRow = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) 3 else 2
 
     val autoRadioQueue by rememberPreference(AutoRadioQueueKey, defaultValue = true)
 
@@ -140,8 +149,40 @@ fun OnlineSearchScreen(
     ) {
         // New releases and charts fill the page until something is typed
         if (query.isEmpty()) {
-            item(key = "discover") {
-                SearchDiscover()
+            if (browseSections == null) {
+                items(4, key = { "browse_placeholder_$it" }) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                    ) {
+                        repeat(cardsPerRow) {
+                            MoodCardPlaceholder(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            browseSections?.forEachIndexed { index, section ->
+                item(key = "browse_title_$index") {
+                    NavigationTitle(title = section.title)
+                }
+                item(key = "browse_grid_$index") {
+                    MoodGrid(
+                        moods = section.items,
+                        covers = covers,
+                        columnCount = cardsPerRow,
+                        onVisible = browseViewModel::loadCover,
+                        onClick = { mood ->
+                            keyboardController?.hide()
+                            navController.navigate(
+                                "youtube_browse/${mood.endpoint.browseId}?params=${mood.endpoint.params}",
+                            )
+                        },
+                    )
+                }
             }
         }
 

@@ -851,16 +851,6 @@ class MainActivity : FragmentActivity() {
                         }
                     }
 
-                val topLevelScreens =
-                    remember {
-                        listOf(
-                            Screens.Home.route,
-                            Screens.Library.route,
-                            Screens.ListenTogether.route,
-                            "settings",
-                        )
-                    }
-
                 val (query, onQueryChange) =
                     rememberSaveable(stateSaver = TextFieldValue.Saver) {
                         mutableStateOf(TextFieldValue())
@@ -894,6 +884,15 @@ class MainActivity : FragmentActivity() {
                 val inSearchScreen by remember {
                     derivedStateOf { currentRoute?.startsWith("search/") == true }
                 }
+                val isSearchRoute by remember {
+                    derivedStateOf {
+                        currentRoute == Screens.Search.route ||
+                            currentRoute?.startsWith("search/") == true
+                    }
+                }
+                var isSearchTyping by remember { mutableStateOf(false) }
+                val onSearchTypingChanged = { typing: Boolean -> isSearchTyping = typing }
+
                 val navigationItemRoutes =
                     remember(navigationItems) {
                         navigationItems.map { it.route }.toSet()
@@ -982,6 +981,10 @@ class MainActivity : FragmentActivity() {
 
                 // Navigation tracking
                 LaunchedEffect(navBackStackEntry) {
+                    if (!isSearchRoute) {
+                        isSearchTyping = false
+                    }
+
                     if (inSearchScreen) {
                         val searchQuery =
                             SearchRoutes.decodeQuery(
@@ -1056,15 +1059,18 @@ class MainActivity : FragmentActivity() {
                     }
                 }
 
-                var shouldShowTopBar by rememberSaveable { mutableStateOf(false) }
-
-                LaunchedEffect(navBackStackEntry, listenTogetherInTopBar) {
-                    val currentRoute = navBackStackEntry?.destination?.route
+                val shouldShowTopBar = remember(
+                    currentRoute,
+                    navigationItemRoutes,
+                    isSearchTyping,
+                    listenTogetherInTopBar,
+                ) {
                     val isListenTogetherScreen =
                         currentRoute == Screens.ListenTogether.route ||
                             currentRoute == "listen_together_from_topbar"
-                    shouldShowTopBar = currentRoute in topLevelScreens &&
-                        currentRoute != "settings" &&
+                    (navigationItemRoutes.contains(currentRoute) ||
+                        isSearchRoute) &&
+                        !isSearchTyping &&
                         !(isListenTogetherScreen && listenTogetherInTopBar)
                 }
 
@@ -1529,6 +1535,7 @@ class MainActivity : FragmentActivity() {
                                         latestVersionName = latestVersionName,
                                         activity = this@MainActivity,
                                         snackbarHostState = snackbarHostState,
+                                        onSearchTypingChanged = onSearchTypingChanged,
                                     )
                                 }
                                 PlaybackDebugOverlay(

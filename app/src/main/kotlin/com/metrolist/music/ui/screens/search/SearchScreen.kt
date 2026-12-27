@@ -68,6 +68,7 @@ import com.metrolist.music.LocalIsPlayerExpanded
 import com.metrolist.music.LocalPlayerAwareWindowInsets
 import com.metrolist.music.LocalPlayerConnection
 import com.metrolist.music.R
+import com.metrolist.music.constants.AppBarHeight
 import com.metrolist.music.constants.PauseSearchHistoryKey
 import com.metrolist.music.constants.SearchSource
 import com.metrolist.music.constants.SearchSourceKey
@@ -84,6 +85,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SearchScreen(
     pureBlack: Boolean,
+    onSearchTypingChanged: (Boolean) -> Unit,
     savedStateHandle: SavedStateHandle,
 ) {
     val navController = LocalNavController.current
@@ -126,6 +128,9 @@ fun SearchScreen(
     var searchSource by rememberEnumPreference(SearchSourceKey, SearchSource.ONLINE)
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue())
+    }
+    LaunchedEffect(query) {
+        onSearchTypingChanged(query.text.isNotEmpty())
     }
     val pauseSearchHistory by rememberPreference(PauseSearchHistoryKey, defaultValue = false)
 
@@ -178,22 +183,24 @@ fun SearchScreen(
     Scaffold(
         topBar = {
             GlassTopAppBar(
+                modifier = Modifier.padding(top = AppBarHeight),
                 title = {
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
+                                .padding(end = 12.dp)
                                 .height(52.dp)
                                 .clip(RoundedCornerShape(26.dp))
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
                                 .padding(start = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.search),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            modifier = Modifier.size(22.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp),
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         BasicTextField(
@@ -206,7 +213,7 @@ fun SearchScreen(
                             textStyle =
                                 TextStyle(
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 16.sp,
+                                    fontSize = 17.sp,
                                 ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             singleLine = true,
@@ -223,7 +230,7 @@ fun SearchScreen(
                                         style =
                                             TextStyle(
                                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                                fontSize = 16.sp,
+                                                fontSize = 17.sp,
                                             ),
                                     )
                                 }
@@ -274,18 +281,9 @@ fun SearchScreen(
                         }
                     }
                 },
-                navigationIcon = {
-                    IconButton(onClick = { navController.navigateUp() }) {
-                        Icon(
-                            painter = painterResource(R.drawable.arrow_back),
-                            contentDescription = stringResource(R.string.dismiss),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
             )
         },
@@ -296,7 +294,7 @@ fun SearchScreen(
                 Modifier
                     .fillMaxSize()
                     .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
-                    .padding(top = paddingValues.calculateTopPadding()),
+                    .padding(top = paddingValues.calculateTopPadding() + AppBarHeight),
         ) {
             when (searchSource) {
                 SearchSource.LOCAL -> {
