@@ -48,6 +48,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -76,6 +77,12 @@ constructor(
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val audioQuality by enumPreference(context, AudioQualityKey, AudioQuality.AUTO)
     private val songUrlCache = StreamUrlCache()
+
+    // The format picked for each download, saved so a resumed download keeps using it.
+    private val downloadFormats = context.getSharedPreferences("download_formats", Context.MODE_PRIVATE)
+
+    // Songs waiting for the user to pick a format.
+    val pendingDownloads = MutableStateFlow<List<MediaMetadata>>(emptyList())
     private val streamHttpClient =
         OkHttpClient.Builder()
             .proxy(YouTube.proxy)
@@ -111,13 +118,24 @@ constructor(
         ) { dataSpec ->
             val mediaId = dataSpec.key ?: error("No media id")
             val length = if (dataSpec.length >= 0) dataSpec.length else 1
+            val chosenFormat =
+                downloadFormats.getString(mediaId, null)?.let { name ->
+                    AudioQuality.entries.find { it.name == name }
+                }
+            // Bytes cached from playback may be in the other format, so don't reuse them for a picked one.
+            val spec =
+                if (chosenFormat == null) {
+                    dataSpec
+                } else {
+                    dataSpec.buildUpon().setKey("download_$mediaId").build()
+                }
 
-            if (playerCache.isCached(mediaId, dataSpec.position, length)) {
+            if (chosenFormat == null && playerCache.isCached(mediaId, dataSpec.position, length)) {
                 return@Factory dataSpec
             }
 
             songUrlCache[mediaId]?.let { cachedStream ->
-                return@Factory dataSpec.withResolvedStream(cachedStream)
+                return@Factory spec.withResolvedStream(cachedStream)
             }
             val cacheGeneration = songUrlCache.generation(mediaId)
 
@@ -125,7 +143,7 @@ constructor(
                 val song = database.songEntity(mediaId)
                 InnerTubeXPlayer.playerResponseForPlayback(
                     mediaId,
-                    audioQuality = audioQuality,
+                    audioQuality = chosenFormat ?: audioQuality,
                     connectivityManager = connectivityManager,
                     contentHints = ContentHints(
                         isExplicit = song?.explicit,
@@ -217,7 +235,7 @@ constructor(
                 useRangeChunks = playbackData.useRangeChunks,
                 expectedGeneration = cacheGeneration,
             )
-            dataSpec.withResolvedStream(
+            spec.withResolvedStream(
                 CachedStreamUrl(
                     url = streamUrl,
                     requestHeaders = playbackData.streamHeaders,
@@ -282,6 +300,7 @@ constructor(
                     ) {
                         val downloadId = download.request.id
                         songUrlCache.invalidate(downloadId)
+                        downloadFormats.edit().remove(downloadId).apply()
 
                         runCatching {
                             database.updateDownloadedInfo(downloadId, false, null)
@@ -321,7 +340,41 @@ constructor(
 
     fun download(song: SongItem) = download(song.toMediaMetadata())
 
+    // Asks for a format first. Several songs added together share one question.
     fun download(mediaMetadata: MediaMetadata) {
+        if (!needsDownload(mediaMetadata.id)) return
+        pendingDownloads.update { pending ->
+            if (pending.any { it.id == mediaMetadata.id }) pending else pending + mediaMetadata
+        }
+    }
+
+    fun confirmDownloads(format: AudioQuality) {
+        val songs = pendingDownloads.getAndUpdate { emptyList() }
+        scope.launch {
+            songs.filter { needsDownload(it.id) }.forEach { song ->
+                // Drop anything left over from an earlier attempt in another format.
+                runCatching { downloadCache.removeResource(song.id) }
+                songUrlCache.invalidate(song.id)
+                downloadFormats.edit().putString(song.id, format.name).apply()
+                startDownload(song)
+            }
+        }
+    }
+
+    fun cancelDownloads() {
+        pendingDownloads.value = emptyList()
+    }
+
+    private fun needsDownload(songId: String): Boolean =
+        when (downloads.value[songId]?.state) {
+            Download.STATE_COMPLETED,
+            Download.STATE_QUEUED,
+            Download.STATE_DOWNLOADING,
+            -> false
+            else -> true
+        }
+
+    private fun startDownload(mediaMetadata: MediaMetadata) {
         scope.launch {
             downloadPreparations.withPermit {
                 if (!shouldPrepareDownload(downloads.value[mediaMetadata.id]?.state)) return@withPermit
@@ -387,10 +440,14 @@ constructor(
         }
     }
 
+    // Used by automatic downloads, which follow the audio quality setting without asking.
     fun download(songId: String) {
         scope.launch {
             database.getSongByIdBlocking(songId)?.let { song ->
-                download(song)
+                if (needsDownload(songId)) {
+                    downloadFormats.edit().remove(songId).apply()
+                    startDownload(song.toMediaMetadata())
+                }
             }
         }
     }

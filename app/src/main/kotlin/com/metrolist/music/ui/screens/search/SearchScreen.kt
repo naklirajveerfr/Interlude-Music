@@ -5,7 +5,13 @@
 
 package com.metrolist.music.ui.screens.search
 
-import com.metrolist.music.ui.component.GlassTopAppBar
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,10 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -85,6 +89,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SearchScreen(
     pureBlack: Boolean,
+    scrollBehavior: TopAppBarScrollBehavior,
     onSearchTypingChanged: (Boolean) -> Unit,
     savedStateHandle: SavedStateHandle,
 ) {
@@ -98,6 +103,7 @@ fun SearchScreen(
     val isPlayerExpanded = LocalIsPlayerExpanded.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val lazyListState = rememberLazyListState()
+    val contentListState = rememberLazyListState()
     var isHandlingScrollToTop by remember { mutableStateOf(false) }
 
     val scrollToTopCount by savedStateHandle.getStateFlow("scrollToTopCount", 0).collectAsStateWithLifecycle(initialValue = 0)
@@ -114,6 +120,9 @@ fun SearchScreen(
                 focusManager.clearFocus(force = true)
                 kotlinx.coroutines.delay(50)
                 try {
+                    // The search bar is part of the page, so bring it back into view first
+                    contentListState.scrollToItem(0)
+                    kotlinx.coroutines.delay(50)
                     focusRequester.requestFocus()
                     keyboardController?.show()
                 } catch (e: Exception) {
@@ -180,148 +189,166 @@ fun SearchScreen(
 
     val onSearchFromSuggestion: (String) -> Unit = { searchQuery -> handleSearch(searchQuery) }
 
-    Scaffold(
-        topBar = {
-            GlassTopAppBar(
-                modifier = Modifier.padding(top = AppBarHeight),
-                title = {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(end = 12.dp)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(26.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                                .padding(start = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.search),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp),
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .focusRequester(focusRequester),
-                            textStyle =
-                                TextStyle(
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 17.sp,
-                                ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            singleLine = true,
-                            decorationBox = { innerTextField ->
-                                if (query.text.isEmpty()) {
-                                    Text(
-                                        text =
-                                            stringResource(
-                                                when (searchSource) {
-                                                    SearchSource.LOCAL -> R.string.search_library
-                                                    SearchSource.ONLINE -> R.string.search_yt_music
-                                                },
-                                            ),
-                                        style =
-                                            TextStyle(
-                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                                fontSize = 17.sp,
-                                            ),
-                                    )
-                                }
-                                innerTextField()
-                            },
-                            keyboardOptions =
-                                KeyboardOptions(
-                                    imeAction = ImeAction.Search,
-                                ),
-                            keyboardActions =
-                                KeyboardActions(
-                                    onSearch = { onSearch(query.text) },
-                                ),
-                        )
+    // 1 while the header is shown, 0 once typing hides it
+    val headerSpace by animateFloatAsState(
+        targetValue = if (query.text.isEmpty()) 1f else 0f,
+        label = "headerSpace",
+    )
+    val topPadding = AppBarHeight * headerSpace
 
-                        Row {
-                            if (query.text.isNotEmpty()) {
-                                IconButton(onClick = { query = TextFieldValue("") }) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.close),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = {
-                                    searchSource =
-                                        if (searchSource == SearchSource.ONLINE) {
-                                            SearchSource.LOCAL
-                                        } else {
-                                            SearchSource.ONLINE
-                                        }
-                                },
-                            ) {
-                                Icon(
-                                    painter =
-                                        painterResource(
-                                            when (searchSource) {
-                                                SearchSource.LOCAL -> R.drawable.library_music
-                                                SearchSource.ONLINE -> R.drawable.language
-                                            },
-                                        ),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
+    // The header moves with the page, like part of it, and only returns at the top
+    LaunchedEffect(scrollBehavior) {
+        val state = scrollBehavior.state
+        snapshotFlow {
+            val target =
+                if (contentListState.firstVisibleItemIndex == 0) {
+                    -contentListState.firstVisibleItemScrollOffset.toFloat()
+                } else {
+                    state.heightOffsetLimit
+                }
+            target.coerceIn(state.heightOffsetLimit, 0f) to state.heightOffset
+        }.collect { (target, current) ->
+            if (target != current) state.heightOffset = target
+        }
+    }
+
+    val searchBar: @Composable () -> Unit = {
+        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                        .padding(start = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.search),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .focusRequester(focusRequester),
+                    textStyle =
+                        TextStyle(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 17.sp,
+                        ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    singleLine = true,
+                    decorationBox = { innerTextField ->
+                        if (query.text.isEmpty()) {
+                            Text(
+                                text =
+                                    stringResource(
+                                        when (searchSource) {
+                                            SearchSource.LOCAL -> R.string.search_library
+                                            SearchSource.ONLINE -> R.string.search_yt_music
+                                        },
+                                    ),
+                                style =
+                                    TextStyle(
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                        fontSize = 17.sp,
+                                    ),
+                            )
+                        }
+                        innerTextField()
+                    },
+                    keyboardOptions =
+                        KeyboardOptions(
+                            imeAction = ImeAction.Search,
+                        ),
+                    keyboardActions =
+                        KeyboardActions(
+                            onSearch = { onSearch(query.text) },
+                        ),
+                )
+
+                Row {
+                    if (query.text.isNotEmpty()) {
+                        IconButton(onClick = { query = TextFieldValue("") }) {
+                            Icon(
+                                painter = painterResource(R.drawable.close),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
                         }
                     }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-            )
-        },
-        containerColor = Color.Transparent,
-    ) { paddingValues ->
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
-                    .padding(top = paddingValues.calculateTopPadding() + AppBarHeight),
-        ) {
-            when (searchSource) {
-                SearchSource.LOCAL -> {
+                    IconButton(
+                        onClick = {
+                            searchSource =
+                                if (searchSource == SearchSource.ONLINE) {
+                                    SearchSource.LOCAL
+                                } else {
+                                    SearchSource.ONLINE
+                                }
+                        },
+                    ) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    when (searchSource) {
+                                        SearchSource.LOCAL -> R.drawable.library_music
+                                        SearchSource.ONLINE -> R.drawable.language
+                                    },
+                                ),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface))
+                .windowInsetsPadding(WindowInsets.statusBars),
+    ) {
+        when (searchSource) {
+            SearchSource.LOCAL -> {
+                Column(modifier = Modifier.padding(top = topPadding)) {
+                    searchBar()
                     LocalSearchScreen(
                         query = query.text,
                         onDismiss = { navController.navigateUp() },
                         pureBlack = pureBlack,
                     )
                 }
-
-                SearchSource.ONLINE -> {
-                    OnlineSearchScreen(
-                        query = query.text,
-                        onQueryChange = { query = it },
-                        onSearch = onSearchFromSuggestion,
-                        onDismiss = { /* Don't dismiss when searching from suggestions */ },
-                        pureBlack = pureBlack,
-                    )
-                }
             }
 
-            HideOnScrollFAB(
-                lazyListState = lazyListState,
-                icon = R.drawable.mic,
-                onClick = { navController.navigate("recognition") },
-            )
+            SearchSource.ONLINE -> {
+                OnlineSearchScreen(
+                    query = query.text,
+                    onQueryChange = { query = it },
+                    onSearch = onSearchFromSuggestion,
+                    onDismiss = { /* Don't dismiss when searching from suggestions */ },
+                    pureBlack = pureBlack,
+                    lazyListState = contentListState,
+                    topPadding = topPadding,
+                    header = searchBar,
+                )
+            }
         }
+
+        HideOnScrollFAB(
+            lazyListState = lazyListState,
+            icon = R.drawable.mic,
+            onClick = { navController.navigate("recognition") },
+        )
     }
 
     // Handle lifecycle events to manage keyboard visibility

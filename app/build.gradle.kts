@@ -306,6 +306,10 @@ dependencies {
     implementation(libs.work.runtime)
 
     implementation(project(":innertube"))
+    // NewPipeExtractor is built with a newer Kotlin than Hilt can read, so keep the app's own Kotlin version.
+    implementation(libs.newpipe.extractor) {
+        exclude(group = "org.jetbrains.kotlin")
+    }
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)

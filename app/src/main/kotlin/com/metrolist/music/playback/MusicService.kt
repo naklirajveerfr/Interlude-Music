@@ -269,6 +269,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import timber.log.Timber
 import java.io.ObjectInputStream
@@ -602,7 +603,7 @@ class MusicService :
     private val bypassCacheForQualityChange = mutableSetOf<String>()
 
     private var currentMediaIdRetryCount = Collections.synchronizedMap(mutableMapOf<String, Int>())
-    private var MAX_RETRY_PER_SONG = 5
+    private var MAX_RETRY_PER_SONG = 2
     private val RETRY_DELAY_MS = 3000L
 
     // Track failed songs to prevent infinite retry loops
@@ -3328,6 +3329,15 @@ class MusicService :
         }
 
         PlaybackDebugLog.add("Player error: code=${error.errorCode}, msg=${error.message ?: "none"}")
+        val causes = generateSequence(error.cause) { it.cause }.take(5).joinToString(" <- ") { it.javaClass.simpleName }
+        val failedAt =
+            generateSequence(error.cause) { it.cause }
+                .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+                .firstOrNull()
+                ?.dataSpec
+                ?.let { " | from byte ${it.position}, length ${it.length}" }
+                .orEmpty()
+        PlaybackDebugLog.add("Cause: $causes | HTTP ${getHttpResponseCode(error) ?: "none"}$failedAt")
 
         val mediaId = player.currentMediaItem?.mediaId
         val failedStreamClient = mediaId?.let(songUrlCache::clientName)
@@ -3640,9 +3650,9 @@ class MusicService :
         val retryPosition = player.currentPosition
         val retryIndex = player.currentMediaItemIndex
         val retryPlayWhenReady = player.playWhenReady
-        // Exponential backoff: 3s, 6s, 9s, 12s, 15s
+        // Wait 3s before each retry
         val backoffMs = RETRY_DELAY_MS * currentRetries.coerceAtLeast(1)
-        PlaybackDebugLog.add("Retry $currentRetries/5 for $mediaId in ${backoffMs / 1000}s ($retryReason)")
+        PlaybackDebugLog.add("Retry ${currentRetries + 1}/$MAX_RETRY_PER_SONG for $mediaId in ${backoffMs / 1000}s ($retryReason)")
         retryJob?.cancel()
         retryJob =
             scope.launch {
@@ -4213,8 +4223,11 @@ class MusicService :
         prefetchJob?.cancel()
         prefetchJob =
             scope.launch {
-                // Let the queue settle, and give the current song's own request a head start.
+                // Let the queue settle, then wait for the current song so its lookup is not competing with others.
                 delay(PREFETCH_DELAY_MS)
+                withTimeoutOrNull(PREFETCH_MAX_WAIT_MS) {
+                    while (player.playbackState != Player.STATE_READY) delay(250)
+                }
                 if (castConnectionHandler?.isCasting?.value == true || !isNetworkConnected.value) return@launch
                 for (mediaId in upcomingMediaIds()) {
                     if (songUrlCache[mediaId] != null || mediaId in bypassCacheForQualityChange) continue
@@ -4330,15 +4343,17 @@ class MusicService :
             val playbackData =
                 runBlocking(Dispatchers.IO) {
                     val song = database.songEntity(mediaId)
-                    InnerTubeXPlayer.playerResponseForPlayback(
-                        mediaId,
-                        audioQuality = audioQuality,
-                        connectivityManager = connectivityManager,
-                        contentHints = ContentHints(
-                            isExplicit = song?.explicit,
-                            isUploaded = song?.isUploaded,
-                        ),
-                    )
+                    withTimeoutOrNull(STREAM_RESOLVE_TIMEOUT_MS) {
+                        InnerTubeXPlayer.playerResponseForPlayback(
+                            mediaId,
+                            audioQuality = audioQuality,
+                            connectivityManager = connectivityManager,
+                            contentHints = ContentHints(
+                                isExplicit = song?.explicit,
+                                isUploaded = song?.isUploaded,
+                            ),
+                        )
+                    } ?: Result.failure(java.net.SocketTimeoutException("Stream resolve timed out"))
                 }.getOrElse { throwable ->
                     PlaybackDebugLog.add("Stream fetch FAILED: $mediaId | ${throwable.message ?: throwable::class.simpleName}")
                     when (throwable) {
@@ -6221,6 +6236,8 @@ class MusicService :
         const val NOTIFICATION_ID = 888
         const val ERROR_CODE_NO_STREAM = 1000001
         const val CHUNK_LENGTH = 512 * 1024L
+        private const val STREAM_RESOLVE_TIMEOUT_MS = 60_000L
+        private const val PREFETCH_MAX_WAIT_MS = 30_000L
         private const val PREFETCH_COUNT = 2
         private const val PREFETCH_DELAY_MS = 1_000L
         private const val PRELOAD_NEXT_DURATION_US = 5_000_000L
@@ -6252,7 +6269,7 @@ class MusicService :
         const val MAX_CONSECUTIVE_ERR = 5
         const val MAX_RETRY_COUNT = 10
 
-        private const val INITIAL_BUFFER_RECOVERY_DELAY_MS = 15_000L
+        private const val INITIAL_BUFFER_RECOVERY_DELAY_MS = 30_000L
         private const val INITIAL_BUFFER_RECOVERY_POSITION_MS = 5_000L
         private const val TAG = "MusicService"
 

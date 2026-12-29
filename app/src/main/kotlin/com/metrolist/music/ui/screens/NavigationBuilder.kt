@@ -107,6 +107,7 @@ fun NavGraphBuilder.navigationBuilder(
             }
         SearchScreen(
             pureBlack = pureBlack,
+            scrollBehavior = scrollBehavior,
             savedStateHandle = backStackEntry.savedStateHandle,
             onSearchTypingChanged = onSearchTypingChanged,
         )

@@ -5,6 +5,7 @@
 
 package com.metrolist.music
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.layout.widthIn
@@ -209,6 +210,7 @@ import com.metrolist.music.playback.MusicService
 import com.metrolist.music.playback.MusicService.MusicBinder
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.playback.queues.YouTubeQueue
+import com.metrolist.music.ui.component.DownloadFormatDialog
 import com.metrolist.music.ui.component.AccountSettingsDialog
 import com.metrolist.music.ui.component.AppNavigationBar
 import com.metrolist.music.ui.component.AppNavigationRail
@@ -279,6 +281,14 @@ private data class AvailableUpdate(
 @Suppress("DEPRECATION", "ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            com.metrolist.music.ui.component.LastTouch.position =
+                androidx.compose.ui.geometry.Offset(event.rawX, event.rawY)
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     companion object {
         private const val ACTION_SEARCH = "com.metrolist.music.action.SEARCH"
         private const val ACTION_LIBRARY = "com.metrolist.music.action.LIBRARY"
@@ -975,6 +985,8 @@ class MainActivity : FragmentActivity() {
                             !inSearchScreen &&
                                 // Library keeps its top bar, so the category pills can sit under it.
                                 navController.currentDestination?.route != Screens.Library.route &&
+                                // The search tab moves its own header, in step with the page (see SearchScreen)
+                                navController.currentDestination?.route != Screens.Search.route &&
                                 (playerBottomSheetState.isCollapsed || playerBottomSheetState.isDismissed)
                         },
                     )
@@ -1152,6 +1164,8 @@ class MainActivity : FragmentActivity() {
                     LocalChangelogState provides showChangelog,
                     LocalArtistNameAliases provides artistNameAliases,
                 ) {
+                    DownloadFormatDialog(downloadUtil)
+
                     if (showChangelog.value) {
                         ChangelogScreen(onDismiss = { showChangelog.value = false })
                     }
@@ -1167,7 +1181,10 @@ class MainActivity : FragmentActivity() {
                             ) {
                                 Row {
                                     Box {
-                                    Box(Modifier.matchParentSize().fadingGlass(fadeTowardsBottom = true, tintAlpha = 0.45f))
+                                    // No fade behind the header on search pages, so their background shows through
+                                    if (!isSearchRoute) {
+                                        Box(Modifier.matchParentSize().fadingGlass(fadeTowardsBottom = true, tintAlpha = 0.45f))
+                                    }
                                     TopAppBar(
                                         title = {
                                             if (currentTitleRes == R.string.home || currentTitleRes == R.string.filter_library) {
@@ -1185,6 +1202,7 @@ class MainActivity : FragmentActivity() {
                                                 Text(
                                                     text = currentTitleRes?.let { stringResource(it) } ?: "",
                                                     style = MaterialTheme.typography.titleLarge,
+                                                    fontWeight = if (isSearchRoute) FontWeight.Bold else null,
                                                 )
                                             }
                                         },
@@ -1229,7 +1247,7 @@ class MainActivity : FragmentActivity() {
                                         colors =
                                             TopAppBarDefaults.topAppBarColors(
                                                 containerColor =
-                                                    if (frostedUi) {
+                                                    if (frostedUi || isSearchRoute) {
                                                         Color.Transparent
                                                     } else if (pureBlack) {
                                                         Color.Black
@@ -1237,7 +1255,7 @@ class MainActivity : FragmentActivity() {
                                                         MaterialTheme.colorScheme.surfaceContainer
                                                     },
                                                 scrolledContainerColor =
-                                                    if (frostedUi) {
+                                                    if (frostedUi || isSearchRoute) {
                                                         Color.Transparent
                                                     } else if (pureBlack) {
                                                         Color.Black

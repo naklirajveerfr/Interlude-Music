@@ -5,6 +5,9 @@
 
 package com.metrolist.music.ui.screens.search
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.PaddingValues
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.platform.LocalConfiguration
@@ -100,6 +103,10 @@ fun OnlineSearchScreen(
     pureBlack: Boolean,
     viewModel: OnlineSearchSuggestionViewModel = hiltViewModel(),
     browseViewModel: SearchBrowseViewModel = hiltViewModel(),
+    lazyListState: LazyListState = rememberLazyListState(),
+    topPadding: Dp = 0.dp,
+    // Drawn as the first item, so it scrolls away with the page
+    header: (@Composable () -> Unit)? = null,
 ) {
     val navController = LocalNavController.current
     val database = LocalDatabase.current
@@ -113,7 +120,6 @@ fun OnlineSearchScreen(
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val viewState by viewModel.viewState.collectAsStateWithLifecycle()
-    val lazyListState = rememberLazyListState()
     val browseSections by browseViewModel.sections.collectAsStateWithLifecycle()
     val covers by browseViewModel.covers.collectAsStateWithLifecycle()
     val cardsPerRow = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) 3 else 2
@@ -138,15 +144,24 @@ fun OnlineSearchScreen(
         state = lazyListState,
         // Leave room for the mini player, navigation bar and keyboard so the last item can be scrolled into view.
         contentPadding =
-            LocalPlayerAwareWindowInsets.current
-                .union(WindowInsets.ime)
-                .only(WindowInsetsSides.Bottom)
-                .asPaddingValues(),
+            PaddingValues(
+                top = topPadding,
+                bottom =
+                    LocalPlayerAwareWindowInsets.current
+                        .union(WindowInsets.ime)
+                        .only(WindowInsetsSides.Bottom)
+                        .asPaddingValues()
+                        .calculateBottomPadding(),
+            ),
         modifier =
             Modifier
                 .fillMaxSize()
                 .background(Color.Transparent),
     ) {
+        if (header != null) {
+            item(key = "search_bar") { header() }
+        }
+
         // New releases and charts fill the page until something is typed
         if (query.isEmpty()) {
             if (browseSections == null) {

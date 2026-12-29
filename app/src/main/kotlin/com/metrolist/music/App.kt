@@ -32,6 +32,7 @@ import com.metrolist.music.constants.*
 import com.metrolist.music.di.ApplicationScope
 import com.metrolist.music.extensions.toEnum
 import com.metrolist.music.extensions.toInetSocketAddress
+import com.metrolist.music.viewmodels.SearchBrowseCache
 import com.metrolist.music.utils.CrashHandler
 import com.metrolist.music.utils.ArtistNameAliases
 import com.metrolist.music.utils.InnerTubeXPlayer
@@ -114,6 +115,16 @@ class App :
             }
 
             observeSettingsChanges()
+
+            // Load the search screen cards ahead of time, once the session is ready.
+            launch {
+                var waitedMs = 0
+                while (YouTube.visitorData == null && waitedMs < 12_000) {
+                    delay(500)
+                    waitedMs += 500
+                }
+                SearchBrowseCache.load(this@App)
+            }
         }
     }
 

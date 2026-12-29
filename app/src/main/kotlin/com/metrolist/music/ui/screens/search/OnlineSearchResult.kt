@@ -5,6 +5,7 @@
 
 package com.metrolist.music.ui.screens.search
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -53,6 +54,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -365,13 +367,19 @@ fun OnlineSearchResult(
         )
     }
 
+    // The header hides while there is text, so the search bar moves up into its place
+    val searchBarTop by animateDpAsState(
+        targetValue = if (query.text.isEmpty()) AppBarHeight else 0.dp,
+        label = "searchBarTop",
+    )
+
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(Color.Transparent)
+                .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface))
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
-                .padding(top = AppBarHeight),
+                .padding(top = searchBarTop),
     ) {
         // Google-style SearchBar with Material 3 design
         OutlinedTextField(

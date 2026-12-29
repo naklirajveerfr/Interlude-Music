@@ -2,6 +2,7 @@ package com.metrolist.music.utils
 
 import android.content.Context
 import android.net.ConnectivityManager
+import androidx.core.net.toUri
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.models.Thumbnail
 import com.metrolist.innertube.models.Thumbnails
@@ -27,12 +28,19 @@ import com.metrolist.music.constants.AudioQuality
 import com.metrolist.music.utils.potoken.PoTokenGenerator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.Request
 import timber.log.Timber
+import java.io.IOException
 import kotlin.time.Clock
 
 /** The sole stream extraction entry point for the Android app. */
@@ -40,6 +48,19 @@ object InnerTubeXPlayer {
     private const val TAG = "InnerTubeXPlayer"
     private const val STREAM_CLIENT_FAILURE_TTL_MS = 5 * 60 * 1000L
     private const val DEFAULT_STREAM_TTL_SECONDS = 5 * 60
+    private const val INNERTUBEX_ATTEMPTS = 2
+    private const val INNERTUBEX_TIMEOUT_MS = 6_000L
+    private const val NEWPIPE_TIMEOUT_MS = 12_000L
+    private const val HEAD_START_MS = 1_500L
+    private const val SLOW_LIMIT = 3
+    private const val PREFER_NEWPIPE_MS = 5 * 60 * 1000L
+
+    @Volatile
+    private var slowInnerTubeCount = 0
+
+    @Volatile
+    private var preferNewPipeUntilMs = 0L
+    private val raceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     @Volatile
     private var applicationContext: Context? = null
@@ -79,18 +100,7 @@ object InnerTubeXPlayer {
                     allowBoundedRange = allowBoundedRange,
                 )
             val excludedClients = failedStreamClients(videoId)
-            val stream =
-                requireNotNull(
-                    bundle().extractor.extract(
-                        videoId = videoId,
-                        hints = hints,
-                        excludedClients = excludedClients,
-                        audioQuality = audioQuality.toInnerTubeX(connectivityManager),
-                        clientPlaybackNonce = generateClientPlaybackNonce(),
-                    ),
-                ) { "InnerTubeX returned no playable stream" }
-            check(stream.sabrBootstrap == null) { "SABR is not supported by this playback engine" }
-            Result.success(stream.toPlaybackData())
+            Result.success(resolveWorkingStream(videoId, hints, excludedClients, audioQuality, connectivityManager))
         } catch (error: CancellationException) {
             throw error
         } catch (error: StreamResolveException) {
@@ -104,6 +114,239 @@ object InnerTubeXPlayer {
             )
         } catch (error: Exception) {
             Result.failure(error)
+        }
+
+    /**
+     * Races InnerTubeX against NewPipe and returns the first stream whose URL the server accepts.
+     * InnerTubeX starts first unless it has been slow lately. The other one starts after a short head start.
+     * A client with a refused URL is remembered, so it is skipped next time too.
+     */
+    private suspend fun resolveWorkingStream(
+        videoId: String,
+        hints: ContentHints,
+        excludedClients: Set<String>,
+        audioQuality: AudioQuality,
+        connectivityManager: ConnectivityManager,
+    ): PlaybackData {
+        var excluded = excludedClients
+        var failure: Exception? = null
+        var timedOut = false
+        var innerTubeStarted = false
+        var innerTubeDone = false
+
+        suspend fun innerTube(clients: Set<String>): PlaybackData {
+            val stream =
+                withTimeoutOrNull(INNERTUBEX_TIMEOUT_MS) {
+                    bundle().extractor.extract(
+                        videoId = videoId,
+                        hints = hints,
+                        excludedClients = clients,
+                        audioQuality = audioQuality.toInnerTubeX(connectivityManager),
+                        clientPlaybackNonce = generateClientPlaybackNonce(),
+                    )
+                }
+            if (stream == null) {
+                timedOut = true
+                recordSlowInnerTube()
+                error("InnerTubeX timed out")
+            }
+            check(stream.sabrBootstrap == null) { "SABR is not supported by this playback engine" }
+            return stream.toPlaybackData()
+        }
+
+        suspend fun tryInnerTube(): PlaybackData? {
+            innerTubeStarted = true
+            repeat(INNERTUBEX_ATTEMPTS) {
+                // A lookup that hung once would most likely hang again.
+                if (timedOut) return@repeat
+                try {
+                    val data = innerTube(excluded)
+                    if (checkUrl(data.streamUrl, data.streamHeaders).accepted) {
+                        slowInnerTubeCount = 0
+                        innerTubeDone = true
+                        return data
+                    }
+                    PlaybackDebugLog.add("URL refused: $videoId | client=${data.streamClient}")
+                    markStreamClientFailed(videoId, data.streamClient)
+                    excluded = excluded + data.streamClient
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: StreamResolveException) {
+                    // Without a connection the other extractor cannot work either.
+                    if (error.reason == StreamResolveException.Reason.NETWORK) throw error
+                    failure = error
+                    PlaybackDebugLog.add("InnerTubeX failed: $videoId | ${error.message ?: "unknown"}")
+                } catch (error: Exception) {
+                    failure = error
+                    PlaybackDebugLog.add("InnerTubeX failed: $videoId | ${error.message ?: "unknown"}")
+                }
+            }
+            innerTubeDone = true
+            return null
+        }
+
+        suspend fun tryNewPipe(): PlaybackData? =
+            try {
+                PlaybackDebugLog.add("Trying NewPipe: $videoId")
+                newPipe(videoId, audioQuality, connectivityManager)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                PlaybackDebugLog.add("NewPipe failed: $videoId | ${error.javaClass.simpleName}")
+                Timber.tag(TAG).w(error, "NewPipe extraction failed for $videoId")
+                null
+            }
+
+        val winner =
+            when {
+                // Uploaded songs are private to the account, which NewPipe is not signed in to.
+                hints.isUploaded == true -> tryInnerTube()
+                System.currentTimeMillis() < preferNewPipeUntilMs -> race({ tryNewPipe() }, { tryInnerTube() })
+                else -> race({ tryInnerTube() }, { tryNewPipe() })
+            }
+        if (winner != null) {
+            // InnerTubeX was still working when NewPipe won, so count it as slow.
+            if (winner.streamClient == NewPipeFallback.CLIENT_NAME && innerTubeStarted && !innerTubeDone) {
+                recordSlowInnerTube()
+            }
+            return winner
+        }
+
+        // Every option was excluded or failed, so allow them all again for one last try.
+        if (excluded.isNotEmpty() && !timedOut) {
+            streamClientFailures.remove(videoId)
+            return innerTube(emptySet())
+        }
+        throw failure ?: IllegalStateException("No working stream found for this track")
+    }
+
+    /**
+     * Starts [first], adds [second] if there is no stream after the head start, and returns the first
+     * stream either one finds. The loser is cancelled without being waited for, because a blocking
+     * network call can take seconds to stop.
+     */
+    private suspend fun race(
+        first: suspend () -> PlaybackData?,
+        second: suspend () -> PlaybackData?,
+    ): PlaybackData? {
+        val running = mutableListOf(raceScope.async { first() })
+        try {
+            withTimeoutOrNull(HEAD_START_MS) { running.first().await() }?.let { return it }
+            running += raceScope.async { second() }
+            val pending = running.toMutableList()
+            while (pending.isNotEmpty()) {
+                val (finished, data) =
+                    select<Pair<Deferred<PlaybackData?>, PlaybackData?>> {
+                        pending.forEach { job -> job.onAwait { job to it } }
+                    }
+                if (data != null) return data
+                pending.remove(finished)
+            }
+            return null
+        } finally {
+            running.forEach { it.cancel() }
+        }
+    }
+
+    private fun recordSlowInnerTube() {
+        slowInnerTubeCount++
+        if (slowInnerTubeCount >= SLOW_LIMIT) {
+            slowInnerTubeCount = 0
+            preferNewPipeUntilMs = System.currentTimeMillis() + PREFER_NEWPIPE_MS
+            PlaybackDebugLog.add("InnerTubeX keeps being slow, trying NewPipe first for 5 minutes")
+        }
+    }
+
+    private suspend fun newPipe(
+        videoId: String,
+        audioQuality: AudioQuality,
+        connectivityManager: ConnectivityManager,
+    ): PlaybackData? {
+        val result =
+            withTimeoutOrNull(NEWPIPE_TIMEOUT_MS) {
+                NewPipeFallback.extract(videoId, audioQuality, connectivityManager.isActiveNetworkMetered)
+            } ?: return null
+        val stream = result.stream
+        val url = stream.content
+        val check = checkUrl(url, result.headers)
+        if (!check.accepted) {
+            markStreamClientFailed(videoId, NewPipeFallback.CLIENT_NAME)
+            return null
+        }
+        PlaybackDebugLog.add("Using NewPipe: $videoId")
+        val item = stream.itagItem
+        val bitrate = stream.averageBitrate.coerceAtLeast(0) * 1000
+        val expire = url.toUri().getQueryParameter("expire")?.toLongOrNull()
+        return PlaybackData(
+            audioConfig = null,
+            videoDetails = null,
+            playbackTracking = null,
+            format =
+                PlayerResponse.StreamingData.Format(
+                    itag = stream.itag,
+                    url = url,
+                    mimeType = "${stream.format?.mimeType.orEmpty()}; codecs=\"${stream.codec.orEmpty()}\"",
+                    bitrate = bitrate,
+                    width = null,
+                    height = null,
+                    contentLength = item?.contentLength?.takeIf { it > 0 } ?: check.contentLength,
+                    quality = "",
+                    fps = null,
+                    qualityLabel = null,
+                    averageBitrate = bitrate,
+                    audioQuality = null,
+                    approxDurationMs = null,
+                    audioSampleRate = item?.sampleRate?.takeIf { it > 0 },
+                    audioChannels = null,
+                    loudnessDb = null,
+                    lastModified = null,
+                    signatureCipher = null,
+                    cipher = null,
+                    audioTrack = null,
+                ),
+            streamUrl = url,
+            streamExpiresInSeconds =
+                expire
+                    ?.let { (it - System.currentTimeMillis() / 1000L).toInt() }
+                    ?.coerceAtLeast(1)
+                    ?: DEFAULT_STREAM_TTL_SECONDS,
+            streamClient = NewPipeFallback.CLIENT_NAME,
+            streamHeaders = result.headers,
+            requireBoundedRange = false,
+            rangeChunkSizeBytes = 0L,
+            useRangeChunks = false,
+        )
+    }
+
+    private data class UrlCheck(
+        val accepted: Boolean,
+        val contentLength: Long? = null,
+    )
+
+    /** Asks for the first two bytes. Only a 4xx answer counts as refused. */
+    private suspend fun checkUrl(
+        url: String,
+        headers: Map<String, String>,
+    ): UrlCheck =
+        withContext(Dispatchers.IO) {
+            try {
+                val request =
+                    Request
+                        .Builder()
+                        .url(url)
+                        .apply { headers.forEach { (name, value) -> header(name, value) } }
+                        .header("Range", "bytes=0-1")
+                        .build()
+                NewPipeFallback.httpClient().newCall(request).execute().use { response ->
+                    UrlCheck(
+                        accepted = response.code !in 400..499,
+                        contentLength = response.header("Content-Range")?.substringAfter('/')?.toLongOrNull(),
+                    )
+                }
+            } catch (error: IOException) {
+                // A network problem says nothing about the URL, so leave it to the player.
+                UrlCheck(accepted = true)
+            }
         }
 
     internal fun markStreamClientFailed(
