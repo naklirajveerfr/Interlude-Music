@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -1432,6 +1433,16 @@ fun HomeScreen(
                         onValueUpdate = {
                             viewModel.toggleChip(it)
                         },
+                        // Sit closer to the top bar, with more room above the cards
+                        modifier =
+                            Modifier
+                                .layout { measurable, constraints ->
+                                    val placeable = measurable.measure(constraints)
+                                    val lift = 8.dp.roundToPx()
+                                    layout(placeable.width, (placeable.height - lift).coerceAtLeast(0)) {
+                                        placeable.place(0, -lift)
+                                    }
+                                }.padding(bottom = 12.dp),
                     )
                 }
 
