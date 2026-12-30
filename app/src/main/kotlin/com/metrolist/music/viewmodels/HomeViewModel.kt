@@ -276,14 +276,15 @@ class HomeViewModel @Inject constructor(
             newReleases,
         ) { lists, others, capsule, releases ->
             dedupeHomeFeed(
-                pinnedIds = others.pinnedIds,
+                // Speed Dial isn't shown, so it must not hold items back from the other sections
+                pinnedIds = emptySet(),
                 quickPicks = lists.quickPicks,
                 dailyDiscover = lists.dailyDiscover,
                 keepListening = lists.keepListening,
                 forgottenFavorites = lists.forgottenFavorites,
                 genreRecommendations = others.genreRecommendations,
                 similarRecommendations = lists.similarRecommendations,
-                speedDialPool = others.speedDialPool,
+                speedDialPool = emptyList(),
                 homePage = others.homePage,
                 chipActive = others.chipActive,
                 timeCapsule = capsule,

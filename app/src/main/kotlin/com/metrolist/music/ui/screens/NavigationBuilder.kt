@@ -5,6 +5,9 @@
 
 package com.metrolist.music.ui.screens
 
+import com.metrolist.music.ui.component.LocalNavigationTitleColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.MaterialTheme
 import android.app.Activity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -87,10 +90,12 @@ fun NavGraphBuilder.navigationBuilder(
 ) {
     composable(Screens.Home.route) {
         // Use the activity's HomeViewModel so refreshes started from MainActivity (e.g. after onboarding) reach this screen
-        HomeScreen(
-            snackbarHostState = snackbarHostState,
-            viewModel = hiltViewModel(activity as ViewModelStoreOwner),
-        )
+        CompositionLocalProvider(LocalNavigationTitleColor provides MaterialTheme.colorScheme.onSurface) {
+            HomeScreen(
+                snackbarHostState = snackbarHostState,
+                viewModel = hiltViewModel(activity as ViewModelStoreOwner),
+            )
+        }
     }
 
     composable(Screens.Search.route) { backStackEntry ->

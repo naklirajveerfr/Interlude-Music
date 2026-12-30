@@ -884,6 +884,9 @@
     <string name="discord_status_idle">Idle</string>
     <string name="discord_status_dnd">Do Not Disturb</string>
     <string name="speed_dial">Speed dial</string>
+    <string name="quick_picks_subtitle">Based on your listening</string>
+    <string name="daily_discover_subtitle">Songs related to what you play</string>
+    <string name="forgotten_favorites_subtitle">Old favourites worth another play</string>
     <string name="customize_speed_dial">Customize Speed Dial</string>
     <string name="customize_speed_dial_desc">Glow and outline of the Speed Dial cards</string>
     <string name="speed_dial_glow">Glow</string>
