@@ -6,6 +6,7 @@
 package com.metrolist.music.playback
 
 import android.content.Context
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -206,6 +207,25 @@ class PlayerConnection(
 
     private var attachedPlayer: Player? = null
 
+    /** Where the song on screen is. A song still loading after a skip has not started yet. */
+    val shownPosition: Long
+        get() = if (service.pendingSkip.value != C.INDEX_UNSET) 0L else player.currentPosition
+
+    private fun showPendingSkip() {
+        val current = getPlayerOrNull() ?: return
+        val pending = service.pendingSkip.value
+        val index = if (pending in 0 until current.mediaItemCount) pending else current.currentMediaItemIndex
+        if (index !in 0 until current.mediaItemCount) return
+        mediaMetadata.value = current.getMediaItemAt(index).metadata
+        currentMediaItemIndex.value = index
+        currentWindowIndex.value =
+            if (index == current.currentMediaItemIndex) {
+                current.getCurrentQueueIndex()
+            } else {
+                current.getQueueWindows().indexOfFirst { it.firstPeriodIndex == index }
+            }
+    }
+
     init {
         scope.launch {
             service.playerFlow.collect { newPlayer ->
@@ -213,6 +233,9 @@ class PlayerConnection(
                     updateAttachedPlayer(newPlayer)
                 }
             }
+        }
+        scope.launch {
+            service.pendingSkip.collect { showPendingSkip() }
         }
         val readyPlayer = getPlayerOrNull()
         if (attachedPlayer == null && readyPlayer != null) {
@@ -409,6 +432,7 @@ class PlayerConnection(
             if (castHandler?.isCasting?.value == true) {
                 castHandler.seekTo(position)
             } else {
+                service.finishPendingSkip()
                 player.seekTo(position)
             }
         } catch (e: Exception) {
@@ -429,7 +453,9 @@ class PlayerConnection(
                 castHandler.skipToNext()
                 return
             }
-            if (!smooth || !service.skipWithSeamlessTransition()) player.seekToNext()
+            val handled =
+                (smooth && service.skipWithSeamlessTransition()) || service.skipNextKeepingCurrent()
+            if (!handled) player.seekToNext()
             if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
                 player.prepare()
             }
@@ -453,7 +479,9 @@ class PlayerConnection(
 
             // Logic to mimic standard seekToPrevious behavior but with explicit callbacks
             // If we are more than 3 seconds in, just restart the song
-            if (player.currentPosition > 3000 || !player.hasPreviousMediaItem()) {
+            val pending = service.pendingSkip.value != C.INDEX_UNSET
+            if (!pending && (player.currentPosition > 3000 || !player.hasPreviousMediaItem())) {
+                service.cancelPendingSkip()
                 player.seekTo(0)
                 if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
                     player.prepare()
@@ -462,7 +490,7 @@ class PlayerConnection(
                 onRestartSong?.invoke()
             } else {
                 // Otherwise go to previous media item
-                player.seekToPreviousMediaItem()
+                if (!service.skipPreviousKeepingCurrent()) player.seekToPreviousMediaItem()
                 if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
                     player.prepare()
                 }
@@ -637,6 +665,7 @@ class PlayerConnection(
         currentMediaItemIndex.value = player.currentMediaItemIndex
         currentWindowIndex.value = player.getCurrentQueueIndex()
         updateCanSkipPreviousAndNext()
+        if (service.pendingSkip.value != C.INDEX_UNSET) showPendingSkip()
     }
 
     override fun onShuffleModeEnabledChanged(enabled: Boolean) {

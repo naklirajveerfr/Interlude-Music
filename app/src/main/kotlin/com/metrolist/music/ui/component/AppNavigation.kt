@@ -5,9 +5,23 @@
 
 package com.metrolist.music.ui.component
 
+import com.metrolist.music.ui.theme.fadingGlass
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
 import com.metrolist.music.ui.theme.LocalFrostedUi
 import androidx.compose.foundation.layout.RowScope
-import com.metrolist.music.ui.theme.fadingGlass
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import com.metrolist.music.ui.theme.glass
@@ -23,7 +37,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -31,17 +44,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import com.metrolist.music.ui.icons.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.music.ui.screens.Screens
 import kotlinx.coroutines.delay
@@ -157,6 +166,7 @@ fun AppNavigationBar(
     onItemClick: (Screens, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     pureBlack: Boolean = false,
+    oldStyle: Boolean = false,
     slimNav: Boolean = false,
     onSearchLongClick: (() -> Unit)? = null,
     onHomeLongHold: (() -> Unit)? = null,
@@ -168,7 +178,6 @@ fun AppNavigationBar(
     val selectedColor = if (pureBlack) Color.White else MaterialTheme.colorScheme.onSurface
     val unselectedColor = contentColor.copy(alpha = if (pureBlack) 0.6f else 1f)
 
-    val frosted = LocalFrostedUi.current
     val barContent: @Composable RowScope.() -> Unit = {
         navigationItems.forEach { screen ->
             val isSelected = remember(currentRoute, screen.route) {
@@ -231,12 +240,12 @@ fun AppNavigationBar(
                         contentDescription = stringResource(screen.titleId)
                     )
                 },
-                label = if (!slimNav) {
+                label = if (oldStyle && !slimNav) {
                     {
-                        Text(
+                        androidx.compose.material3.Text(
                             text = stringResource(screen.titleId),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 } else null
@@ -244,7 +253,72 @@ fun AppNavigationBar(
         }
     }
 
-    if (frosted) {
+    if (oldStyle) {
+        OldNavigationBar(modifier, pureBlack, contentColor, barContent)
+        return
+    }
+
+    // A rounded bar that floats above the bottom edge. The modifier also covers the space below it.
+    val shape = CircleShape
+    val selectedIndex = navigationItems.indexOfFirst { isRouteSelected(currentRoute, it.route, navigationItems) }
+    // The highlight behind the selected icon slides from tab to tab.
+    val pillPosition by animateFloatAsState(
+        targetValue = selectedIndex.coerceAtLeast(0).toFloat(),
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+        label = "navPill",
+    )
+    val pillColor = selectedColor.copy(alpha = 0.14f)
+
+    Box(modifier = modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier
+                // Just wide enough for the icons.
+                .widthIn(max = (72 * navigationItems.size).dp)
+                .fillMaxWidth()
+                .height(com.metrolist.music.constants.FloatingNavBarHeight)
+                // Same frosted glass and edge as the mini player.
+                .glass(shape, tintAlpha = 0.3f, bordered = false, chrome = true, force = true)
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), shape),
+        ) {
+            NavigationBar(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp)
+                        .drawBehind {
+                            if (selectedIndex < 0) return@drawBehind
+                            // NavigationBar puts 8dp between its equally wide items.
+                            val spacing = 8.dp.toPx()
+                            val count = navigationItems.size
+                            val itemWidth = (size.width - spacing * (count - 1)) / count
+                            val fromStart = pillPosition * (itemWidth + spacing) + itemWidth / 2
+                            val center = if (layoutDirection == LayoutDirection.Rtl) size.width - fromStart else fromStart
+                            val pill = Size(minOf(56.dp.toPx(), itemWidth), 40.dp.toPx())
+                            drawRoundRect(
+                                color = pillColor,
+                                topLeft = Offset(center - pill.width / 2, (size.height - pill.height) / 2),
+                                size = pill,
+                                cornerRadius = CornerRadius(pill.height / 2),
+                            )
+                        },
+                containerColor = Color.Transparent,
+                contentColor = contentColor,
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                content = barContent,
+            )
+        }
+    }
+}
+
+// The full-width bar, fading into the page above it.
+@Composable
+private fun OldNavigationBar(
+    modifier: Modifier,
+    pureBlack: Boolean,
+    contentColor: Color,
+    barContent: @Composable RowScope.() -> Unit,
+) {
+    if (LocalFrostedUi.current) {
         Box(modifier = modifier) {
             Box(Modifier.matchParentSize().fadingGlass(fadeTowardsBottom = false, tintAlpha = 0.55f))
             NavigationBar(
@@ -264,7 +338,7 @@ fun AppNavigationBar(
                     val fade = fadeHeight.toPx()
                     drawRect(
                         brush =
-                            Brush.verticalGradient(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
                                 colors = listOf(Color.Transparent, containerColor),
                                 startY = -fade,
                                 endY = 0f,

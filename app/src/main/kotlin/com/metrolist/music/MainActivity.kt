@@ -196,7 +196,6 @@ import com.metrolist.music.constants.SYSTEM_DEFAULT
 import com.metrolist.music.constants.SelectedThemeColorKey
 import com.metrolist.music.constants.SimpMusicMigrationDoneKey
 import com.metrolist.music.constants.SlimNavBarHeight
-import com.metrolist.music.constants.SlimNavBarKey
 import com.metrolist.music.constants.StopMusicOnTaskClearKey
 import com.metrolist.music.constants.UpdateNotificationsEnabledKey
 import com.metrolist.music.constants.VideoThumbnailMigrationDoneKey
@@ -843,7 +842,8 @@ class MainActivity : FragmentActivity() {
                             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                         }
                 }
-                val (slimNav) = rememberPreference(SlimNavBarKey, defaultValue = false)
+                val (oldNavBar) = rememberPreference(com.metrolist.music.constants.OldNavBarKey, defaultValue = false)
+                val (slimNav) = rememberPreference(com.metrolist.music.constants.SlimNavBarKey, defaultValue = false)
                 val (defaultOpenTabInt) = rememberPreference(DefaultOpenTabKey, defaultValue = NavigationTab.HOME.name)
                 val defaultOpenTab = remember(defaultOpenTabInt) {
                     try {
@@ -925,7 +925,11 @@ class MainActivity : FragmentActivity() {
 
                 val navPadding =
                     if (shouldShowNavigationBar && !showRail) {
-                        if (slimNav) SlimNavBarHeight else NavigationBarHeight
+                        when {
+                            !oldNavBar -> com.metrolist.music.constants.FloatingNavBarHeight + com.metrolist.music.constants.FloatingNavBarGap
+                            slimNav -> SlimNavBarHeight
+                            else -> NavigationBarHeight
+                        }
                     } else {
                         0.dp
                     }
@@ -942,7 +946,7 @@ class MainActivity : FragmentActivity() {
                         collapsedBound =
                             bottomInset +
                                 (if (!showRail && shouldShowNavigationBar) navPadding else 0.dp) +
-                                MiniPlayerBottomSpacing +
+                                (if (oldNavBar) com.metrolist.music.constants.OldMiniPlayerBottomSpacing else MiniPlayerBottomSpacing) +
                                 MiniPlayerHeight,
                         expandedBound = maxHeight,
                     )
@@ -960,13 +964,15 @@ class MainActivity : FragmentActivity() {
                         shouldShowNavigationBar,
                         playerBottomSheetState.isDismissed,
                         showRail,
+                        oldNavBar,
                     ) {
                         var bottom = bottomInset
                         if (shouldShowNavigationBar && !showRail) {
-                            bottom += NavigationBarHeight
+                            bottom += if (oldNavBar) NavigationBarHeight else com.metrolist.music.constants.FloatingNavBarHeight + com.metrolist.music.constants.FloatingNavBarGap
                         }
                         if (!playerBottomSheetState.isDismissed) {
-                            bottom += MiniPlayerHeight + MiniPlayerBottomSpacing
+                            bottom += MiniPlayerHeight +
+                                (if (oldNavBar) com.metrolist.music.constants.OldMiniPlayerBottomSpacing else MiniPlayerBottomSpacing)
                         }
                         windowsInsets
                             .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
@@ -990,6 +996,18 @@ class MainActivity : FragmentActivity() {
                                 (playerBottomSheetState.isCollapsed || playerBottomSheetState.isDismissed)
                         },
                     )
+
+                // The floating navigation bar gets out of the way while scrolling down.
+                val scrollThreshold = with(density) { 24.dp.toPx() }
+                val navBarScroll = remember { com.metrolist.music.ui.component.HideOnScrollState(scrollThreshold) }
+                navBarScroll.canHide = { !oldNavBar && playerBottomSheetState.progress <= 0f }
+                val navBarHidden =
+                    androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (navBarScroll.hidden) 1f else 0f,
+                        animationSpec = tween(250),
+                        label = "navBarHidden",
+                    )
+                LaunchedEffect(navBackStackEntry, oldNavBar) { navBarScroll.show() }
 
                 // Navigation tracking
                 LaunchedEffect(navBackStackEntry) {
@@ -1343,7 +1361,8 @@ class MainActivity : FragmentActivity() {
                                 }
 
                             // Pre-calculate values for graphicsLayer to avoid reading state during composition
-                            val navBarTotalHeight = bottomInset + NavigationBarHeight
+                            val navBarTotalHeight =
+                                bottomInset + if (oldNavBar) NavigationBarHeight else com.metrolist.music.constants.FloatingNavBarHeight + com.metrolist.music.constants.FloatingNavBarGap
 
                             if (!showRail && !hidesPlayerAndNav) {
                                 Box {
@@ -1352,6 +1371,18 @@ class MainActivity : FragmentActivity() {
                                             state = playerBottomSheetState,
                                             navController = navController,
                                             pureBlack = pureBlack,
+                                            // The mini player moves down into the hidden bar's place.
+                                            modifier =
+                                                Modifier.graphicsLayer {
+                                                    val barSpace = (com.metrolist.music.constants.FloatingNavBarHeight + com.metrolist.music.constants.FloatingNavBarGap).toPx()
+                                                    translationY =
+                                                        if (shouldShowNavigationBar) {
+                                                            barSpace * navBarHidden.value *
+                                                                (1f - playerBottomSheetState.progress.coerceIn(0f, 1f))
+                                                        } else {
+                                                            0f
+                                                        }
+                                                },
                                         )
                                     }
 
@@ -1360,6 +1391,7 @@ class MainActivity : FragmentActivity() {
                                         currentRoute = currentRoute,
                                         onItemClick = onNavItemClick,
                                         pureBlack = pureBlack,
+                                        oldStyle = oldNavBar,
                                         slimNav = slimNav,
                                         onSearchLongClick = onSearchLongClick,
                                         onHomeLongHold = { showAccountDialog = true },
@@ -1382,7 +1414,7 @@ class MainActivity : FragmentActivity() {
                                                             val slideOffset = totalHeightPx * progress
                                                             val hideOffset =
                                                                 totalHeightPx * (1 - navBarHeightPx / NavigationBarHeight.toPx())
-                                                            slideOffset + hideOffset
+                                                            slideOffset + hideOffset + totalHeightPx * navBarHidden.value
                                                         }
 
                                                     // The glass fade reaches above the bar, so hide the whole
@@ -1399,23 +1431,19 @@ class MainActivity : FragmentActivity() {
                                                 },
                                     )
 
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .align(Alignment.BottomCenter)
-                                                .height(bottomInsetDp)
-                                                // Use graphicsLayer for background color changes
-                                                .graphicsLayer {
-                                                    val progress = playerBottomSheetState.progress
-                                                    alpha =
-                                                        if (progress > 0f || !shouldShowNavigationBar) {
-                                                            0f
-                                                        } else {
-                                                            1f
-                                                        }
-                                                }.then(if (frostedUi) Modifier else Modifier.background(baseBg)),
-                                    )
+                                    if (oldNavBar) {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .align(Alignment.BottomCenter)
+                                                    .height(bottomInsetDp)
+                                                    .graphicsLayer {
+                                                        val progress = playerBottomSheetState.progress
+                                                        alpha = if (progress > 0f || !shouldShowNavigationBar) 0f else 1f
+                                                    }.then(if (frostedUi) Modifier else Modifier.background(baseBg)),
+                                        )
+                                    }
                                 }
                             } else {
                                 if (!hidesPlayerAndNav) {
@@ -1447,7 +1475,8 @@ class MainActivity : FragmentActivity() {
                             Modifier
                                 .fillMaxSize()
                                 .hazeSource(menuHazeState)
-                                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
+                                .nestedScroll(navBarScroll),
                     ) {
                         Box(Modifier.fillMaxSize().hazeSource(contentHazeState)) {
                         if (frostedUi) GlassBackdrop(pureBlack = pureBlack)

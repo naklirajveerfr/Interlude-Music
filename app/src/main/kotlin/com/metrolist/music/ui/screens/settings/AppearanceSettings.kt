@@ -125,7 +125,6 @@ import com.metrolist.music.constants.ShowLikedPlaylistKey
 import com.metrolist.music.constants.ShowTopPlaylistKey
 import com.metrolist.music.constants.SliderStyle
 import com.metrolist.music.constants.SliderStyleKey
-import com.metrolist.music.constants.SlimNavBarKey
 import com.metrolist.music.constants.SquigglySliderKey
 import com.metrolist.music.constants.SwipeSensitivityKey
 import com.metrolist.music.constants.SwipeThumbnailKey
@@ -347,11 +346,9 @@ fun AppearanceSettings(
             ForcePortraitUiKey,
             defaultValue = false,
         )
-    val (slimNav, onSlimNavChange) =
-        rememberPreference(
-            SlimNavBarKey,
-            defaultValue = false,
-        )
+
+    val (oldNavBar, onOldNavBarChange) = rememberPreference(com.metrolist.music.constants.OldNavBarKey, defaultValue = false)
+    val (slimNav, onSlimNavChange) = rememberPreference(com.metrolist.music.constants.SlimNavBarKey, defaultValue = false)
 
     val (densityScale, onDensityScaleChange) = rememberPreference(DensityScaleKey, defaultValue = 1f)
     var showDensityScaleDialog by rememberSaveable { mutableStateOf(false) }
@@ -1113,6 +1110,57 @@ fun AppearanceSettings(
                             onClick = { navController.navigate("settings/appearance/speed_dial") },
                         ),
                     )
+
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.nav_bar),
+                            title = { Text(stringResource(R.string.old_navbar)) },
+                            trailingContent = {
+                                Switch(
+                                    checked = oldNavBar,
+                                    onCheckedChange = onOldNavBarChange,
+                                    thumbContent = {
+                                        Icon(
+                                            painter =
+                                                painterResource(
+                                                    id = if (oldNavBar) R.drawable.check else R.drawable.close,
+                                                ),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                                        )
+                                    },
+                                )
+                            },
+                            onClick = { onOldNavBarChange(!oldNavBar) },
+                        ),
+                    )
+
+                    // Only the old bar has a slim version.
+                    if (oldNavBar) {
+                        add(
+                            Material3SettingsItem(
+                                icon = painterResource(R.drawable.nav_bar),
+                                title = { Text(stringResource(R.string.slim_navbar)) },
+                                trailingContent = {
+                                    Switch(
+                                        checked = slimNav,
+                                        onCheckedChange = onSlimNavChange,
+                                        thumbContent = {
+                                            Icon(
+                                                painter =
+                                                    painterResource(
+                                                        id = if (slimNav) R.drawable.check else R.drawable.close,
+                                                    ),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                                            )
+                                        },
+                                    )
+                                },
+                                onClick = { onSlimNavChange(!slimNav) },
+                            ),
+                        )
+                    }
                 },
         )
 
@@ -1556,27 +1604,6 @@ fun AppearanceSettings(
                             )
                         },
                         onClick = { onForcePortraitUiChange(!forcePortraitUi) },
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.nav_bar),
-                        title = { Text(stringResource(R.string.slim_navbar)) },
-                        trailingContent = {
-                            Switch(
-                                checked = slimNav,
-                                onCheckedChange = onSlimNavChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter =
-                                            painterResource(
-                                                id = if (slimNav) R.drawable.check else R.drawable.close,
-                                            ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                                    )
-                                },
-                            )
-                        },
-                        onClick = { onSlimNavChange(!slimNav) },
                     ),
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.group_outlined),

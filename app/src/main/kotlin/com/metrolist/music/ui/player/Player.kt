@@ -897,9 +897,11 @@ private fun PlayerSheet(
             while (isActive) {
                 delay(100) // Update more frequently for smoother progress bar
                 if (sliderPosition == null) { // Only update if user isn't dragging
-                    position = playerConnection.player.currentPosition
+                    position = playerConnection.shownPosition
                     // Don't clobber a valid (metadata-derived) duration with 0/UNSET mid-resolve.
-                    playerConnection.player.duration.takeIf { it > 0 }?.let { duration = it }
+                    if (playerConnection.service.pendingSkip.value < 0) {
+                        playerConnection.player.duration.takeIf { it > 0 }?.let { duration = it }
+                    }
                 }
             }
         }
@@ -908,7 +910,7 @@ private fun PlayerSheet(
     // Also update position when playback state changes (e.g., song change, seek)
     LaunchedEffect(playbackState, mediaMetadata?.id) {
         if (!isCasting) {
-            position = playerConnection.player.currentPosition
+            position = playerConnection.shownPosition
             // Prefer the song's known duration (from metadata, available instantly from the restored
             // queue) so the slider range is right even when restored paused / before the stream
             // resolves; fall back to the player's duration once it is known.

@@ -91,7 +91,6 @@ import com.metrolist.music.R
 import com.metrolist.music.constants.AppBarHeight
 import com.metrolist.music.constants.AutoRadioQueueKey
 import com.metrolist.music.constants.HideVideoSongsKey
-import com.metrolist.music.constants.MiniPlayerBottomSpacing
 import com.metrolist.music.constants.MiniPlayerHeight
 import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.music.constants.PauseSearchHistoryKey
@@ -564,7 +563,7 @@ fun OnlineSearchResult(
                     }
 
                     item(key = "bottom_spacer") {
-                        Spacer(modifier = Modifier.height(MiniPlayerHeight + MiniPlayerBottomSpacing + NavigationBarHeight))
+                        Spacer(modifier = Modifier.height(MiniPlayerHeight + com.metrolist.music.constants.OldMiniPlayerBottomSpacing + NavigationBarHeight))
                     }
                 }
             }

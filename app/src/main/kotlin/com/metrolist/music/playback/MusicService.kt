@@ -122,7 +122,10 @@ import com.metrolist.music.constants.AutoLoadMoreKey
 import com.metrolist.music.constants.AutoSkipNextOnErrorKey
 import com.metrolist.music.constants.AutoplayKey
 import com.metrolist.music.constants.CrossfadeDurationKey
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
 import com.metrolist.music.constants.CrossfadeEnabledKey
+import com.metrolist.music.constants.KeepPlayingOnSkipKey
 import com.metrolist.music.constants.CrossfadeGaplessKey
 import com.metrolist.music.constants.DisableLoadMoreWhenRepeatAllKey
 import com.metrolist.music.constants.DiscordActivityNameKey
@@ -365,6 +368,12 @@ class MusicService :
                 secondaryPlayer = null
             }
         }
+
+    // The song being loaded in the background while the skipped one keeps playing.
+    private var pendingSkipPlayer: ExoPlayer? = null
+    // Index of that song, or INDEX_UNSET. The UI shows it straight away; only the audio waits.
+    val pendingSkip = MutableStateFlow(C.INDEX_UNSET)
+    private var pendingSkipJob: Job? = null
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
@@ -2349,6 +2358,7 @@ class MusicService :
     }
 
     fun toggleLibrary() {
+        finishPendingSkip()
         scope.launch {
             val songToToggle = currentSong.first()
             songToToggle?.let {
@@ -2368,6 +2378,7 @@ class MusicService :
     }
 
     fun toggleLike() {
+        finishPendingSkip()
         scope.launch {
             val songToToggle = currentSong.first()
             songToToggle?.let { librarySong ->
@@ -2766,6 +2777,8 @@ class MusicService :
                 scope.launch(Dispatchers.IO) { markCachedIfFullyDownloaded(previousId) }
             }
         }
+        // The song changed some other way, so a skip that is still loading no longer applies.
+        cancelPendingSkip()
         lastTransitionedMediaId = mediaItem?.mediaId
         val mediaId = mediaItem?.mediaId
         val metadata = mediaItem?.metadata
@@ -3074,6 +3087,7 @@ class MusicService :
             )
         ) {
             scheduleStreamPrefetch()
+            preloadUpcomingCovers()
         }
 
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED)) {
@@ -4218,6 +4232,23 @@ class MusicService :
         return ids
     }
 
+    /** Loads the covers of the next songs ahead of time, so they are there as soon as a song is skipped. */
+    private fun preloadUpcomingCovers() {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return
+        val repeatMode =
+            if (player.repeatMode == REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else player.repeatMode
+        // While a skip is loading, the song on screen is the one it is heading to.
+        var index = pendingSkip.value.takeIf { it in 0 until timeline.windowCount } ?: player.currentMediaItemIndex
+        repeat(COVER_PRELOAD_COUNT) {
+            index = timeline.getNextWindowIndex(index, repeatMode, player.shuffleModeEnabled)
+            if (index == C.INDEX_UNSET) return
+            val artwork = player.getMediaItemAt(index).mediaMetadata.artworkUri?.toString() ?: return@repeat
+            // Coil skips the download when the picture is already cached.
+            SingletonImageLoader.get(this).enqueue(ImageRequest.Builder(this).data(artwork).build())
+        }
+    }
+
     /** Fetches the stream URLs of the next songs ahead of time, so skipping to them starts sooner. */
     private fun scheduleStreamPrefetch() {
         prefetchJob?.cancel()
@@ -4822,6 +4853,7 @@ class MusicService :
             releaseExoPlayer(pendingPlayer)
         }
         secondaryPlayer = null
+        cancelPendingSkip()
         fadingPlayer?.let(::releaseExoPlayer)
         fadingPlayer = null
         isCrossfading = false
@@ -4921,12 +4953,14 @@ class MusicService :
             }
 
             MusicWidgetReceiver.ACTION_NEXT -> {
-                player.seekToNext()
+                if (!skipNextKeepingCurrent()) player.seekToNext()
                 updateWidgetUI(player.isPlaying)
             }
 
             MusicWidgetReceiver.ACTION_PREVIOUS -> {
-                player.seekToPrevious()
+                val restarts =
+                    pendingSkip.value == C.INDEX_UNSET && player.currentPosition > player.maxSeekToPreviousPosition
+                if (restarts || !skipPreviousKeepingCurrent()) player.seekToPrevious()
                 updateWidgetUI(player.isPlaying)
             }
 
@@ -5484,6 +5518,123 @@ class MusicService :
         automixEasing = false
     }
 
+    fun skipNextKeepingCurrent(): Boolean = skipKeepingCurrent(next = true)
+
+    fun skipPreviousKeepingCurrent(): Boolean = skipKeepingCurrent(next = false)
+
+    /**
+     * Loads the next or previous song in the background and switches to it once it is ready, so the
+     * current song keeps playing meanwhile. Returns false when the caller should skip normally.
+     */
+    private fun skipKeepingCurrent(next: Boolean): Boolean {
+        if (!::player.isInitialized || !dataStore.get(KeepPlayingOnSkipKey, false)) return false
+        if (isCrossfading || castConnectionHandler?.isCasting?.value == true) return false
+        if (listenTogetherManager.roomState.value != null) return false
+        if (pendingSkipPlayer == null && !player.isPlaying) return false
+
+        // Pressing again while a song is loading moves on from that song.
+        val from = if (pendingSkip.value != C.INDEX_UNSET) pendingSkip.value else player.currentMediaItemIndex
+        val navigationRepeat = if (player.repeatMode == REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else player.repeatMode
+        val timeline = player.currentTimeline
+        if (from !in 0 until timeline.windowCount) return false
+        val target =
+            if (next) {
+                timeline.getNextWindowIndex(from, navigationRepeat, player.shuffleModeEnabled)
+            } else {
+                timeline.getPreviousWindowIndex(from, navigationRepeat, player.shuffleModeEnabled)
+            }
+        // At the end of the queue, keep waiting for the song already loading.
+        if (target == C.INDEX_UNSET) return pendingSkip.value != C.INDEX_UNSET
+
+        if (target == player.currentMediaItemIndex) {
+            cancelPendingSkip()
+            return true
+        }
+        releasePendingSkipPlayer()
+
+        val current = player
+        val currentId = current.currentMediaItem?.mediaId
+        val targetId = current.getMediaItemAt(target).mediaId
+        val incoming = createExoPlayer()
+        // createExoPlayer publishes the new player; the UI must stay on the playing one until the swap.
+        _playerFlow.value = current
+        incoming.setMediaItems(List(current.mediaItemCount) { current.getMediaItemAt(it) })
+        incoming.seekTo(target, 0L)
+        incoming.volume = 0f
+        incoming.repeatMode = current.repeatMode
+        incoming.shuffleModeEnabled = current.shuffleModeEnabled
+        incoming.playbackParameters = automixIncomingParams()
+        incoming.playWhenReady = false
+        incoming.prepare()
+        pendingSkipPlayer = incoming
+        pendingSkip.value = target
+        preloadUpcomingCovers()
+
+        pendingSkipJob =
+            scope.launch {
+                withTimeoutOrNull(PENDING_SKIP_MAX_WAIT_MS) {
+                    while (incoming.playbackState != Player.STATE_READY && incoming.playerError == null) delay(50)
+                }
+                pendingSkipJob = null
+                val stillValid =
+                    player === current &&
+                        current.currentMediaItem?.mediaId == currentId &&
+                        target < current.mediaItemCount &&
+                        current.getMediaItemAt(target).mediaId == targetId
+                val ready = incoming.playbackState == Player.STATE_READY && incoming.playerError == null
+                if (!stillValid) {
+                    cancelPendingSkip()
+                } else if (!ready || !current.playWhenReady || isCrossfading) {
+                    // Failed, too slow or paused meanwhile: skip the ordinary way.
+                    cancelPendingSkip()
+                    current.seekTo(target, 0L)
+                    current.prepare()
+                } else {
+                    pendingSkipPlayer = null
+                    // Keeps the Repeat One guard from treating this skip as an automatic advance.
+                    previousMediaItemIndex = C.INDEX_UNSET
+                    mixDurationMs = PENDING_SKIP_FADE_MS
+                    secondaryPlayer = incoming
+                    incoming.addListener(secondaryPlayerListener)
+                    incoming.playWhenReady = true
+                    performCrossfadeSwap()
+                    // Cleared after the swap so the UI never drops back to the old song.
+                    pendingSkip.value = C.INDEX_UNSET
+                    if (incoming.shuffleModeEnabled) {
+                        applyShuffleOrder(
+                            incoming.currentMediaItemIndex,
+                            incoming.mediaItemCount,
+                            dataStore.get(ShufflePlaylistFirstKey, false),
+                        )
+                    }
+                }
+            }
+        return true
+    }
+
+    fun cancelPendingSkip() {
+        releasePendingSkipPlayer()
+        pendingSkip.value = C.INDEX_UNSET
+    }
+
+    private fun releasePendingSkipPlayer() {
+        pendingSkipJob?.cancel()
+        pendingSkipJob = null
+        pendingSkipPlayer?.let(::releaseExoPlayer)
+        pendingSkipPlayer = null
+    }
+
+    /** Switches to the loading song now, for actions that are meant for the song on screen. */
+    fun finishPendingSkip() {
+        val target = pendingSkip.value
+        if (target == C.INDEX_UNSET) return
+        cancelPendingSkip()
+        if (target < player.mediaItemCount) {
+            player.seekTo(target, 0L)
+            player.prepare()
+        }
+    }
+
     fun isSmoothSkipEnabled(): Boolean = automixOn()
 
     /**
@@ -5494,6 +5645,7 @@ class MusicService :
         if (!::player.isInitialized || isCrossfading || !automixOn()) return false
         if (castConnectionHandler?.isCasting?.value == true) return false
         if (player.repeatMode == REPEAT_MODE_ONE || !player.hasNextMediaItem() || !player.isPlaying) return false
+        cancelPendingSkip()
         if (vocalMuteSkipJob?.isActive == true) return true
 
         val muteFirst = smoothSkipLyricMute && smoothSkipVocalMuteStyle == SmoothSkipVocalMuteStyle.NORMAL
@@ -5968,6 +6120,7 @@ class MusicService :
 
     private fun startCrossfade(smooth: Boolean = false) {
         if (isCrossfading) return
+        cancelPendingSkip()
         mixDurationMs = if (smooth) smoothMixDuration else crossfadeDuration
 
         val repeatMode = player.repeatMode
@@ -6238,7 +6391,10 @@ class MusicService :
         const val CHUNK_LENGTH = 512 * 1024L
         private const val STREAM_RESOLVE_TIMEOUT_MS = 60_000L
         private const val PREFETCH_MAX_WAIT_MS = 30_000L
+        private const val PENDING_SKIP_MAX_WAIT_MS = 30_000L
+        private const val PENDING_SKIP_FADE_MS = 200f
         private const val PREFETCH_COUNT = 2
+        private const val COVER_PRELOAD_COUNT = 2
         private const val PREFETCH_DELAY_MS = 1_000L
         private const val PRELOAD_NEXT_DURATION_US = 5_000_000L
         const val AUTOMIX_SKIP_EASE_MS = 20_000L

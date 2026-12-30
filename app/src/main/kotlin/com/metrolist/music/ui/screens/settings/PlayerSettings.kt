@@ -47,6 +47,7 @@ import com.metrolist.music.constants.AutoDownloadOnLikeKey
 import com.metrolist.music.constants.CrossfadeDurationKey
 import com.metrolist.music.constants.CrossfadeEnabledKey
 import com.metrolist.music.constants.CrossfadeGaplessKey
+import com.metrolist.music.constants.KeepPlayingOnSkipKey
 import com.metrolist.music.constants.AutoLoadMoreKey
 import com.metrolist.music.constants.AutoRadioQueueKey
 import com.metrolist.music.constants.AutoSkipNextOnErrorKey
@@ -114,6 +115,10 @@ fun PlayerSettings(
     val (crossfadeGapless, onCrossfadeGaplessChange) = rememberPreference(
         CrossfadeGaplessKey,
         defaultValue = true
+    )
+    val (keepPlayingOnSkip, onKeepPlayingOnSkipChange) = rememberPreference(
+        KeepPlayingOnSkipKey,
+        defaultValue = false
     )
     val (persistentQueue, onPersistentQueueChange) = rememberPreference(
         PersistentQueueKey,
@@ -374,6 +379,27 @@ fun PlayerSettings(
                         onClick = { onCrossfadeGaplessChange(!crossfadeGapless) }
                     ))
                 }
+                add(Material3SettingsItem(
+                    icon = painterResource(R.drawable.skip_next),
+                    title = { Text("Keep playing while skipping") },
+                    description = { Text("The current song plays until the next one has loaded") },
+                    trailingContent = {
+                        Switch(
+                            checked = keepPlayingOnSkip,
+                            onCheckedChange = onKeepPlayingOnSkipChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (keepPlayingOnSkip) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onKeepPlayingOnSkipChange(!keepPlayingOnSkip) }
+                ))
                 run {
                     add(Material3SettingsItem(
                         icon = painterResource(R.drawable.gradient),

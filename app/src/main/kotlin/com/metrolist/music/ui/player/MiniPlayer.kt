@@ -376,9 +376,9 @@ private fun NewMiniPlayer(
 
                                     if (shouldChangeSong) {
                                         if (currentOffset > 0 && canSkipPrevious) {
-                                            playerConnection.player.seekToPreviousMediaItem()
+                                            if (!playerConnection.service.skipPreviousKeepingCurrent()) playerConnection.player.seekToPreviousMediaItem()
                                         } else if (currentOffset <= 0 && canSkipNext) {
-                                            playerConnection.player.seekToNext()
+                                            if (!playerConnection.service.skipNextKeepingCurrent()) playerConnection.player.seekToNext()
                                         }
                                     }
                                     coroutineScope.launch {
@@ -849,9 +849,9 @@ private fun LegacyMiniPlayer(
 
                                     if (shouldChangeSong) {
                                         if (currentOffset > 0 && canSkipPrevious) {
-                                            playerConnection.player.seekToPreviousMediaItem()
+                                            if (!playerConnection.service.skipPreviousKeepingCurrent()) playerConnection.player.seekToPreviousMediaItem()
                                         } else if (currentOffset <= 0 && canSkipNext) {
-                                            playerConnection.player.seekToNext()
+                                            if (!playerConnection.service.skipNextKeepingCurrent()) playerConnection.player.seekToNext()
                                         }
                                     }
                                     coroutineScope.launch { offsetXAnimatable.animateTo(0f, animationSpec) }

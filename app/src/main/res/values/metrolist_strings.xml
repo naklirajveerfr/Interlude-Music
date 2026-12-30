@@ -168,6 +168,7 @@
     <string name="force_bottom_navbar">Force bottom navigation bar</string>
     <string name="force_portrait_ui">Force portrait UI</string>
     <string name="slim_navbar">Slim bottom navigation bar</string>
+    <string name="old_navbar">Old nav-bar</string>
     <string name="auto_playlists">Auto playlists</string>
     <string name="show_liked_playlist">Show Liked playlist</string>
     <string name="show_downloaded_playlist">Show Downloaded playlist</string>

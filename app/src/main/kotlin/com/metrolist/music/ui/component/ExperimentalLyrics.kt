@@ -408,7 +408,7 @@ fun ExperimentalLyrics(
             return@LaunchedEffect
         }
         
-        var lastPlayerPos = playerConnection.player.currentPosition
+        var lastPlayerPos = playerConnection.shownPosition
         var lastUpdateTime = System.currentTimeMillis()
         
         while (isActive) {
@@ -420,7 +420,7 @@ fun ExperimentalLyrics(
             val position = if (isSeeking) {
                 sliderPosition!!
             } else {
-                val playerPos = playerConnection.player.currentPosition
+                val playerPos = playerConnection.shownPosition
                 if (playerPos != lastPlayerPos) {
                     lastPlayerPos = playerPos
                     lastUpdateTime = now

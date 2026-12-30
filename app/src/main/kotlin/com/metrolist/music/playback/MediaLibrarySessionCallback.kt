@@ -13,6 +13,7 @@ import androidx.annotation.DrawableRes
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.MediaMetadata
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.session.LibraryResult
@@ -87,6 +88,28 @@ constructor(
 
     fun release() {
         scope.cancel()
+    }
+
+    // Skips from the notification, lock screen and headphones.
+    @Deprecated("Deprecated in Java")
+    override fun onPlayerCommandRequest(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        playerCommand: Int,
+    ): Int {
+        val player = session.player
+        val handled =
+            when (playerCommand) {
+                Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM ->
+                    service.skipNextKeepingCurrent()
+                Player.COMMAND_SEEK_TO_PREVIOUS ->
+                    (service.pendingSkip.value != C.INDEX_UNSET ||
+                        player.currentPosition <= player.maxSeekToPreviousPosition) &&
+                        service.skipPreviousKeepingCurrent()
+                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> service.skipPreviousKeepingCurrent()
+                else -> false
+            }
+        return if (handled) SessionResult.RESULT_INFO_SKIPPED else SessionResult.RESULT_SUCCESS
     }
 
     override fun onConnect(

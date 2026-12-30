@@ -22,9 +22,12 @@ const val CONTENT_TYPE_PLAYLIST = 5
 
 val NavigationBarHeight = 60.dp
 val SlimNavBarHeight = 52.dp
+val FloatingNavBarHeight = 60.dp
+val FloatingNavBarGap = 8.dp // Space under the floating navigation bar
 val MiniPlayerHeight = 64.dp
 val MinMiniPlayerHeight = 16.dp
-val MiniPlayerBottomSpacing = 28.dp // Space between MiniPlayer and NavigationBar
+val OldMiniPlayerBottomSpacing = 28.dp // Used with the old navigation bar
+val MiniPlayerBottomSpacing = 8.dp // Space between MiniPlayer and NavigationBar
 val QueuePeekHeight = 64.dp
 val AppBarHeight = 64.dp
 

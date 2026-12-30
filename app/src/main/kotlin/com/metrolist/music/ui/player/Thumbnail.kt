@@ -148,14 +148,15 @@ private fun calculateThumbnailDimensions(
 @Stable
 private fun getMediaItems(
     player: Player,
-    swipeThumbnail: Boolean
+    swipeThumbnail: Boolean,
+    shownIndex: Int,
 ): MediaItemsData {
     val timeline = player.currentTimeline
-    val currentIndex = player.currentMediaItemIndex
+    val currentIndex = if (shownIndex in 0 until player.mediaItemCount) shownIndex else player.currentMediaItemIndex
     val shuffleModeEnabled = player.shuffleModeEnabled
     
     val currentMediaItem = try {
-        player.currentMediaItem
+        player.getMediaItemAt(currentIndex)
     } catch (e: Exception) { null }
     
     val previousMediaItem = if (swipeThumbnail && !timeline.isEmpty) {
@@ -247,18 +248,20 @@ fun Thumbnail(
     // Pre-calculate text color based on background style
     val textBackgroundColor = getTextColor(playerBackground)
     
+    val shownIndex by playerConnection.currentMediaItemIndex.collectAsState()
+
     // Grid state
     val thumbnailLazyGridState = rememberLazyGridState()
     
     // Calculate media items data - memoized
     val mediaItemsData by remember(
-        playerConnection.player.currentMediaItemIndex,
+        shownIndex,
         playerConnection.player.shuffleModeEnabled,
         swipeThumbnail,
         mediaMetadata
     ) {
         derivedStateOf {
-            getMediaItems(playerConnection.player, swipeThumbnail)
+            getMediaItems(playerConnection.player, swipeThumbnail, shownIndex)
         }
     }
     
@@ -333,10 +336,10 @@ fun Thumbnail(
 
         if (currentItem > currentMediaIndex && canSkipNext) {
             coverRef.swipedTo = mediaItems.getOrNull(currentItem)?.mediaId
-            playerConnection.player.seekToNext()
+            if (!playerConnection.service.skipNextKeepingCurrent()) playerConnection.player.seekToNext()
         } else if (currentItem < currentMediaIndex && canSkipPrevious) {
             coverRef.swipedTo = mediaItems.getOrNull(currentItem)?.mediaId
-            playerConnection.player.seekToPreviousMediaItem()
+            if (!playerConnection.service.skipPreviousKeepingCurrent()) playerConnection.player.seekToPreviousMediaItem()
         }
     }
 
@@ -631,7 +634,7 @@ private fun ThumbnailItem(
                     onDoubleTap = { offset ->
                         if (isListenTogetherGuest) return@detectTapGestures
 
-                        val currentPosition = playerConnection.player.currentPosition
+                        val currentPosition = playerConnection.shownPosition
                         val duration = playerConnection.player.duration
 
                         val now = System.currentTimeMillis()
