@@ -127,6 +127,9 @@ interface DatabaseDao {
     @Query("SELECT * FROM artist WHERE bookmarkedAt IS NOT NULL ORDER BY name")
     suspend fun bookmarkedArtistEntitiesByNameAsc(): List<ArtistEntity>
 
+    @Query("SELECT * FROM event WHERE timestamp >= :fromTimeStamp")
+    suspend fun eventsSince(fromTimeStamp: LocalDateTime): List<Event>
+
     @Query("SELECT * FROM playlist ORDER BY name")
     suspend fun playlistEntitiesByNameAsc(): List<PlaylistEntity>
 

@@ -152,6 +152,10 @@ import com.metrolist.music.ui.component.HideOnScrollFAB
 import com.metrolist.music.ui.component.LocalBottomSheetPageState
 import com.metrolist.music.ui.component.LocalMenuState
 import com.metrolist.music.ui.component.NavigationTitle
+import com.metrolist.music.ui.component.FollowedSongCards
+import com.metrolist.music.ui.component.TimeOfDayCard
+import com.metrolist.music.ui.component.WeekStatsCard
+import com.metrolist.music.viewmodels.DayPart
 import com.metrolist.music.ui.component.RandomizeGridItem
 import com.metrolist.music.ui.component.SongGridItem
 import com.metrolist.music.ui.component.SongListItem
@@ -215,6 +219,12 @@ sealed class HomeSection(
 
     data object FromTheCommunity : HomeSection("from_the_community", 20)
 
+    data object FollowedArtists : HomeSection("followed_artists", 89)
+
+    data object WeekStats : HomeSection("week_stats", 88)
+
+    data object TimeOfDay : HomeSection("time_of_day", 87)
+
     data class SimilarRecommendation(
         val index: Int,
     ) : HomeSection("similar_recommendation_$index", 10)
@@ -228,6 +238,41 @@ sealed class HomeSection(
     ) : HomeSection("home_page_section_$index", 10)
 
     data object MoodAndGenres : HomeSection("mood_and_genres", 5)
+}
+
+/**
+ * Gives the extra sections fixed places, in both normal and randomized order: "From artists you
+ * follow" one section below Quick picks, the time-of-day picks in the middle, and "Your week" just
+ * above Moods and genres.
+ */
+private fun spreadExtraSections(sections: List<HomeSection>): List<HomeSection> {
+    val extras = listOf(HomeSection.FollowedArtists, HomeSection.TimeOfDay, HomeSection.WeekStats)
+    // Keep Listening draws nothing here (it feeds the top grid), so it can't count as a gap
+    val result = sections.filterNot { it in extras || it == HomeSection.KeepListening }.toMutableList()
+
+    fun ownSectionsEnd() =
+        result.indexOfFirst { it is HomeSection.HomePageSection || it == HomeSection.MoodAndGenres }
+            .takeIf { it >= 0 } ?: result.size
+
+    if (HomeSection.TimeOfDay in sections) {
+        result.add((ownSectionsEnd() + 1) / 2, HomeSection.TimeOfDay)
+    }
+    if (HomeSection.WeekStats in sections) {
+        val moods = result.indexOf(HomeSection.MoodAndGenres)
+        result.add(if (moods >= 0) moods else result.size, HomeSection.WeekStats)
+    }
+    if (HomeSection.FollowedArtists in sections) {
+        val quickPicks = result.indexOf(HomeSection.QuickPicks)
+        val target =
+            when {
+                quickPicks < 0 -> minOf(1, result.size)
+                quickPicks + 2 <= result.size -> quickPicks + 2
+                // Nothing to put in between, so it goes above Quick picks
+                else -> quickPicks
+            }
+        result.add(target, HomeSection.FollowedArtists)
+    }
+    return result
 }
 
 @Composable
@@ -869,6 +914,10 @@ fun HomeScreen(
     val genreRecommendations = homeFeed.genreRecommendations
     val accountPlaylists by viewModel.accountPlaylists.collectAsStateWithLifecycle()
     val homePage = homeFeed.homePage
+    val followedPicks = homeFeed.followedPicks
+    val timeOfDayPicks = homeFeed.timeOfDayPicks
+    val weekStats by viewModel.weekStats.collectAsStateWithLifecycle()
+    val dayPart by viewModel.dayPart.collectAsStateWithLifecycle()
     val explorePage by viewModel.explorePage.collectAsStateWithLifecycle()
     val dailyDiscover = homeFeed.dailyDiscover
     val communityPlaylists by viewModel.communityPlaylists.collectAsStateWithLifecycle()
@@ -1244,6 +1293,9 @@ fun HomeScreen(
             forgottenFavorites,
             timeCapsule,
             newReleases,
+            followedPicks,
+            timeOfDayPicks,
+            weekStats,
             communityPlaylists,
             similarRecommendations,
             genreRecommendations,
@@ -1254,6 +1306,9 @@ fun HomeScreen(
             val chipActive = selectedChip != null
 
             if (!chipActive && quickPicks?.isNotEmpty() == true) list.add(HomeSection.QuickPicks)
+            if (!chipActive && followedPicks?.isNotEmpty() == true) list.add(HomeSection.FollowedArtists)
+            if (!chipActive && weekStats != null) list.add(HomeSection.WeekStats)
+            if (!chipActive && timeOfDayPicks?.isNotEmpty() == true) list.add(HomeSection.TimeOfDay)
             if (!chipActive && communityPlaylists?.isNotEmpty() == true) list.add(HomeSection.FromTheCommunity)
             if (!chipActive && dailyDiscover?.isNotEmpty() == true) list.add(HomeSection.DailyDiscover)
             if (!chipActive && keepListening?.isNotEmpty() == true) list.add(HomeSection.KeepListening)
@@ -1277,7 +1332,7 @@ fun HomeScreen(
 
             if (explorePage?.moodAndGenres != null) list.add(HomeSection.MoodAndGenres)
 
-            if (randomizeHomeOrder) {
+            val ordered = if (randomizeHomeOrder) {
                 list.sortedByDescending { section ->
                     // Use a stable seed for each section based on the session seed + section ID hash
                     // This ensures the weight for a specific section remains constant during a session (until refresh)
@@ -1301,6 +1356,9 @@ fun HomeScreen(
                             HomeSection.TimeCapsule,
                             HomeSection.NewReleases,
                             HomeSection.FromTheCommunity,
+                            HomeSection.FollowedArtists,
+                            HomeSection.WeekStats,
+                            HomeSection.TimeOfDay,
                             -> 300
 
                             // Middle tier starts equal
@@ -1326,6 +1384,9 @@ fun HomeScreen(
                             HomeSection.TimeCapsule,
                             HomeSection.NewReleases,
                             HomeSection.FromTheCommunity,
+                            HomeSection.FollowedArtists,
+                            HomeSection.WeekStats,
+                            HomeSection.TimeOfDay,
                             -> sectionRandom.nextInt(-100, 400)
 
                             // Bottom tier: Standard variance
@@ -1338,6 +1399,9 @@ fun HomeScreen(
                     mapOf(
                         HomeSection.SpeedDial to 100,
                         HomeSection.QuickPicks to 90,
+                        HomeSection.FollowedArtists to 89,
+                        HomeSection.WeekStats to 88,
+                        HomeSection.TimeOfDay to 87,
                         HomeSection.FromTheCommunity to 80,
                         HomeSection.DailyDiscover to 70,
                         HomeSection.KeepListening to 60,
@@ -1357,6 +1421,7 @@ fun HomeScreen(
                     }
                 }
             }
+            spreadExtraSections(ordered)
         }
 
     LaunchedEffect(quickPicks) {
@@ -1442,7 +1507,7 @@ fun HomeScreen(
                                     layout(placeable.width, (placeable.height - lift).coerceAtLeast(0)) {
                                         placeable.place(0, -lift)
                                     }
-                                }.padding(bottom = 12.dp),
+                                }.padding(bottom = 7.dp),
                     )
                 }
 
@@ -1844,6 +1909,115 @@ fun HomeScreen(
                                             )
                                         }
                                     }
+                                }
+                            }
+                        }
+
+                        HomeSection.FollowedArtists -> {
+                            followedPicks?.takeIf { it.isNotEmpty() }?.let { songs ->
+                                item(key = "followed_artists_title") {
+                                    val title = stringResource(R.string.from_followed_artists)
+                                    NavigationTitle(
+                                        title = title,
+                                        onPlayAllClick =
+                                            if (!isListenTogetherGuest) {
+                                                {
+                                                    playerConnection.playQueue(
+                                                        ListQueue(title = title, items = songs.map { it.toMediaItem() }),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                    )
+                                }
+
+                                item(key = "followed_artists_list") {
+                                    FollowedSongCards(
+                                        songs = songs,
+                                        onClick = { song ->
+                                            if (!isListenTogetherGuest) {
+                                                if (song.id == mediaMetadata?.id) {
+                                                    playerConnection.togglePlayPause()
+                                                } else {
+                                                    playerConnection.playQueue(
+                                                        if (autoRadioQueue) {
+                                                            YouTubeQueue.radio(song.toMediaMetadata())
+                                                        } else {
+                                                            ListQueue(title = song.title, items = listOf(song.toMediaItem()))
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onLongClick = { song ->
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            menuState.show {
+                                                YouTubeSongMenu(song = song, onDismiss = menuState::dismiss)
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        HomeSection.WeekStats -> {
+                            weekStats?.let { stats ->
+                                item(key = "week_stats") {
+                                    WeekStatsCard(
+                                        stats = stats,
+                                        onClick = { navController.navigate("stats") },
+                                    )
+                                }
+                            }
+                        }
+
+                        HomeSection.TimeOfDay -> {
+                            timeOfDayPicks?.takeIf { it.isNotEmpty() }?.let { songs ->
+                                item(key = "time_of_day") {
+                                    val title =
+                                        stringResource(
+                                            when (dayPart) {
+                                                DayPart.MORNING -> R.string.morning_picks
+                                                DayPart.AFTERNOON -> R.string.afternoon_picks
+                                                DayPart.EVENING -> R.string.evening_picks
+                                                DayPart.LATE_NIGHT -> R.string.late_night_picks
+                                            },
+                                        )
+                                    TimeOfDayCard(
+                                        title = title,
+                                        dayPart = dayPart,
+                                        songs = songs,
+                                        activeId = mediaMetadata?.id,
+                                        onPlayAll = {
+                                            if (!isListenTogetherGuest) {
+                                                playerConnection.playQueue(
+                                                    ListQueue(title = title, items = songs.map { it.toMediaItem() }),
+                                                )
+                                            }
+                                        },
+                                        onClick = { song ->
+                                            if (!isListenTogetherGuest) {
+                                                if (song.id == mediaMetadata?.id) {
+                                                    playerConnection.togglePlayPause()
+                                                } else {
+                                                    playerConnection.playQueue(
+                                                        ListQueue(
+                                                            title = title,
+                                                            items = songs.map { it.toMediaItem() },
+                                                            startIndex = songs.indexOf(song),
+                                                        ),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onLongClick = { song ->
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            menuState.show {
+                                                SongMenu(originalSong = song, onDismiss = menuState::dismiss)
+                                            }
+                                        },
+                                    )
                                 }
                             }
                         }

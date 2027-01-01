@@ -6,6 +6,7 @@
 package com.metrolist.music.viewmodels
 
 import com.metrolist.innertube.models.AlbumItem
+import com.metrolist.innertube.models.SongItem
 import com.metrolist.innertube.models.YTItem
 import com.metrolist.innertube.pages.HomePage
 import com.metrolist.music.db.entities.LocalItem
@@ -25,7 +26,12 @@ data class HomeFeed(
     val similarRecommendations: List<SimilarRecommendation>? = null,
     val homePage: HomePage? = null,
     val speedDialItems: List<YTItem> = emptyList(),
+    val timeOfDayPicks: List<Song>? = null,
+    val followedPicks: List<SongItem>? = null,
 )
+
+private const val TIME_OF_DAY_SIZE = 4
+private const val FOLLOWED_PICKS_SIZE = 10
 
 /**
  * Removes items that would appear in more than one home section. The on-screen order of the
@@ -47,6 +53,8 @@ internal fun dedupeHomeFeed(
     chipActive: Boolean,
     timeCapsule: List<Song>? = null,
     newReleases: List<AlbumItem>? = null,
+    timeOfDayPicks: List<Song>? = null,
+    followedPicks: List<SongItem>? = null,
 ): HomeFeed {
     // With a chip selected only the chip's own page is shown, so there is nothing to compare against.
     if (chipActive) {
@@ -61,6 +69,8 @@ internal fun dedupeHomeFeed(
             similarRecommendations = similarRecommendations,
             homePage = homePage,
             speedDialItems = speedDialPool.take(SPEED_DIAL_SIZE),
+            timeOfDayPicks = timeOfDayPicks,
+            followedPicks = followedPicks,
         )
     }
 
@@ -72,6 +82,9 @@ internal fun dedupeHomeFeed(
     val forgotten = forgottenFavorites?.filter { seen.add(it.id) }
     val capsule = timeCapsule?.filter { seen.add(it.id) }
     val releases = newReleases?.filter { seen.add(it.id) }
+    // take() on a sequence stops early, so songs that don't make the cut stay free for later sections
+    val timeOfDay = timeOfDayPicks?.asSequence()?.filter { seen.add(it.id) }?.take(TIME_OF_DAY_SIZE)?.toList()
+    val followed = followedPicks?.asSequence()?.filter { seen.add(it.id) }?.take(FOLLOWED_PICKS_SIZE)?.toList()
     val genres =
         genreRecommendations?.mapNotNull { rec ->
             rec.copy(items = rec.items.filter { seen.add(it.id) }).takeIf { it.items.isNotEmpty() }
@@ -110,5 +123,7 @@ internal fun dedupeHomeFeed(
         similarRecommendations = similar,
         homePage = home,
         speedDialItems = speedDial,
+        timeOfDayPicks = timeOfDay,
+        followedPicks = followed,
     )
 }

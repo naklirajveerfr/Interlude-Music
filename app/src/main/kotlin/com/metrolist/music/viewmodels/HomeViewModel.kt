@@ -63,6 +63,7 @@ import com.metrolist.music.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.Job
@@ -152,6 +153,9 @@ class HomeViewModel @Inject constructor(
     val similarRecommendations = MutableStateFlow<List<SimilarRecommendation>?>(null)
     val genreRecommendations = MutableStateFlow<List<GenreRecommendation>?>(null)
     val accountPlaylists = MutableStateFlow<List<PlaylistItem>?>(null)
+    val weekStats = MutableStateFlow<WeekStats?>(null)
+    val dayPart = MutableStateFlow(DayPart.of(LocalDateTime.now().hour))
+    private val timeOfDayPicks = MutableStateFlow<List<Song>?>(null)
     val homePage = MutableStateFlow<HomePage?>(null)
     val explorePage = MutableStateFlow<ExplorePage?>(null)
     val communityPlaylists = MutableStateFlow<List<CommunityPlaylistItem>?>(null)
@@ -274,7 +278,11 @@ class HomeViewModel @Inject constructor(
             },
             timeCapsule,
             newReleases,
-        ) { lists, others, capsule, releases ->
+            combine(timeOfDayPicks, artistPicks, excludedIds) { timeOfDay, picks, excluded ->
+                timeOfDay?.filterNot { it.id in excluded } to
+                    picks.filterIsInstance<SongItem>().filterNot { it.id in excluded }
+            },
+        ) { lists, others, capsule, releases, (timeOfDay, followed) ->
             dedupeHomeFeed(
                 // Speed Dial isn't shown, so it must not hold items back from the other sections
                 pinnedIds = emptySet(),
@@ -289,6 +297,8 @@ class HomeViewModel @Inject constructor(
                 chipActive = others.chipActive,
                 timeCapsule = capsule,
                 newReleases = releases,
+                timeOfDayPicks = timeOfDay,
+                followedPicks = followed,
             )
         }.stateIn(viewModelScope, SharingStarted.Lazily, HomeFeed())
 
@@ -387,6 +397,8 @@ class HomeViewModel @Inject constructor(
         forgottenFavorites.value = forgottenFavorites.value?.filterNot { b.blocks(it) }
         timeCapsule.value = timeCapsule.value?.filterNot { b.blocks(it) }
         keepListening.value = keepListening.value?.filterNot { b.blocks(it) }
+        timeOfDayPicks.value = timeOfDayPicks.value?.filterNot { b.blocks(it) }
+        artistPicks.value = artistPicks.value.filterNot { it is SongItem && b.blocks(it) }
         dailyDiscover.value = dailyDiscover.value?.filterNot { b.blocks(it.seed) || b.blocks(it.recommendation) }
         similarRecommendations.value =
             similarRecommendations.value
@@ -703,6 +715,10 @@ class HomeViewModel @Inject constructor(
             launch(Dispatchers.IO) { getQuickPicks() }
 
             launch(Dispatchers.IO) { getArtistPicks() }
+
+            launch(Dispatchers.IO) { weekStats.value = loadWeekStats(database) }
+
+            launch(Dispatchers.IO) { loadTimeOfDay() }
 
             launch(Dispatchers.IO) {
                 forgottenFavorites.value = database.forgottenFavorites().first()
@@ -1127,6 +1143,40 @@ class HomeViewModel @Inject constructor(
                         loadAccountPlaylists()
                     }
                 }
+        }
+    }
+
+    /** Changes every 2 hours, and also when the part of the day changes. */
+    private fun timeOfDayKey(): Pair<Long, DayPart> {
+        val now = LocalDateTime.now()
+        return (now.toLocalDate().toEpochDay() * 12 + now.hour / 2) to DayPart.of(now.hour)
+    }
+
+    private suspend fun loadTimeOfDay() {
+        val (slot, part) = timeOfDayKey()
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+        val blocked = NotInterested.current(context)
+        val songs = loadTimeOfDaySongs(database, part)
+            .filterVideoSongs(hideVideoSongs)
+            .filterNot { blocked.blocks(it) }
+            // Seeded by the slot, so the picks stay put for 2 hours and then change
+            .shuffled(Random(slot))
+        dayPart.value = part
+        timeOfDayPicks.value = songs
+    }
+
+    init {
+        // Checked every minute, because one long delay drifts while the phone sleeps
+        viewModelScope.launch(Dispatchers.IO) {
+            var shown = timeOfDayKey()
+            while (true) {
+                delay(60_000)
+                val key = timeOfDayKey()
+                if (key != shown) {
+                    shown = key
+                    loadTimeOfDay()
+                }
+            }
         }
     }
 

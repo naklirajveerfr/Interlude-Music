@@ -1162,6 +1162,15 @@
     <string name="time_capsule_one_year_ago">A year ago</string>
     <string name="time_capsule_years_ago">%d years ago</string>
     <string name="notifications">Notifications</string>
+    <string name="from_followed_artists">From artists you follow</string>
+    <string name="your_week">Your week</string>
+    <string name="week_minutes_label">minutes listened</string>
+    <string name="week_top_song">Top song</string>
+    <string name="week_top_artist">Top artist</string>
+    <string name="morning_picks">Morning picks</string>
+    <string name="afternoon_picks">Afternoon picks</string>
+    <string name="evening_picks">Evening picks</string>
+    <string name="late_night_picks">Late night picks</string>
     <string name="new_releases_followed">New from artists you follow</string>
     <string name="new_releases_notification_desc">Get a note when an artist you follow releases something</string>
     <string name="new_releases_channel_desc">New releases from artists you follow</string>

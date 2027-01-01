@@ -6392,7 +6392,7 @@ class MusicService :
         private const val STREAM_RESOLVE_TIMEOUT_MS = 60_000L
         private const val PREFETCH_MAX_WAIT_MS = 30_000L
         private const val PENDING_SKIP_MAX_WAIT_MS = 30_000L
-        private const val PENDING_SKIP_FADE_MS = 200f
+        private const val PENDING_SKIP_FADE_MS = 0f
         private const val PREFETCH_COUNT = 2
         private const val COVER_PRELOAD_COUNT = 2
         private const val PREFETCH_DELAY_MS = 1_000L

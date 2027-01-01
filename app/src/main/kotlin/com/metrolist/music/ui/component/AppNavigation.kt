@@ -10,9 +10,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.widthIn
@@ -41,6 +39,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -55,6 +57,9 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.music.ui.screens.Screens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+
+private const val PillSlideNanos = 350_000_000L
+private const val PillMaxStepNanos = 32_000_000L
 
 @Stable
 private fun isRouteSelected(currentRoute: String?, screenRoute: String, navigationItems: List<Screens>): Boolean {
@@ -262,11 +267,30 @@ fun AppNavigationBar(
     val shape = CircleShape
     val selectedIndex = navigationItems.indexOfFirst { isRouteSelected(currentRoute, it.route, navigationItems) }
     // The highlight behind the selected icon slides from tab to tab.
-    val pillPosition by animateFloatAsState(
-        targetValue = selectedIndex.coerceAtLeast(0).toFloat(),
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
-        label = "navPill",
-    )
+    var pillPosition by remember { mutableFloatStateOf(selectedIndex.coerceAtLeast(0).toFloat()) }
+    var pillPlaced by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex < 0) return@LaunchedEffect
+        val from = pillPosition
+        val to = selectedIndex.toFloat()
+        // The first tab shown gets the pill without a slide.
+        if (!pillPlaced) {
+            pillPlaced = true
+            pillPosition = to
+            return@LaunchedEffect
+        }
+        // Opening a page can stall a frame for a long time. Each frame moves the pill by
+        // at most PillMaxStepNanos, so a stall delays the slide instead of skipping it.
+        var played = 0L
+        var last = withFrameNanos { it }
+        while (played < PillSlideNanos) {
+            val now = withFrameNanos { it }
+            played += (now - last).coerceAtMost(PillMaxStepNanos)
+            last = now
+            val fraction = (played.toFloat() / PillSlideNanos).coerceAtMost(1f)
+            pillPosition = from + (to - from) * FastOutSlowInEasing.transform(fraction)
+        }
+    }
     val pillColor = selectedColor.copy(alpha = 0.14f)
 
     Box(modifier = modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) {
