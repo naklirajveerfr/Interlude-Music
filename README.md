@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/showcase.png" alt="Interlude app icon"  />
+<img src="assets/showcase.png" alt="Interlude app showcase" />
 
 # Interlude
 
@@ -28,9 +28,18 @@ An unofficial, ad-free YouTube Music client for Android, built with **Material 3
 > [!IMPORTANT]
 > Interlude is not affiliated with, endorsed by, or sponsored by Google or YouTube.
 
-Interlude is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist). It is a personal project that is actively evolving, so some features may still have rough edges. Interlude is Actively getting updates and fixes to make it better for users
+Interlude is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist). It is a personal project under active development, so some features may still have rough edges.
 
+## Download
 
+Get the latest APK from [GitHub Releases](https://github.com/naklirajveerfr/Interlude-Music/releases/latest). Interlude needs **Android 8.0 or newer**.
+
+| APK | Includes |
+| --- | --- |
+| `Interlude-Music.apk` | Standard build |
+| `Interlude-Music-with-Google-Cast.apk` | Standard build plus Google Cast |
+
+Both can check for updates from inside the app.
 
 ## Screenshots
 
@@ -71,52 +80,54 @@ Interlude is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist).
 
 ### Playback
 
-* **Smooth Skip** analyzes the BPM of the ending and upcoming songs on your device, gradually matching their tempos before the mix. The next song begins after any silent intro, with the transition timed around fade-outs.
-* Listening cache and downloads.
-* Spotify Canvas
-* Sleep timer.
-  
+* Stream songs, albums, artists, playlists and podcasts from YouTube Music, and sign in to sync your library.
+* Song cache and downloads, with a choice of AAC or Opus.
+* Play music stored on your device.
+* **Smooth Skip (beta):** hold the next button for 1.5 seconds to mix into the next song. It analyzes both songs on your device and matches their tempos, with options for beat alignment, vocal muting and DJ-style effects.
+* Crossfade, and an option to keep the current song playing until a skipped-to song has loaded.
+* Equalizer, audio normalization, skip silence, and tempo and pitch controls.
+* Sleep timer, including an automatic schedule.
 
 ### Lyrics
 
-* Synced lyrics, including word-by-word lyrics.
-* Multiple lyrics providers with a customizable priority order in Content settings.
-* **Musixmatch (beta):** uses an unofficial endpoint and may stop working without notice.
-* **Per-song lyric provider:** choose a specific provider for an individual song from the player menu. The selection remains active until changed back to automatic.
+* Word-by-word and line-by-line synced lyrics.
+* Providers include BetterLyrics, Paxsenix, LyricsPlus, LrcLib, KuGou, SimpMusic, Zemer and YouTube. You can enable, disable and reorder them.
+* Word-by-word results are picked first, then line-by-line, then plain text. Your provider order breaks ties.
+* **Per-song provider:** choose a provider for one song from the player menu.
+* **Musixmatch (beta, off by default):** uses an unofficial endpoint and may stop working without notice.
+* Romanization, and AI translation using your own API key.
 
-### Look and Feel
+### Look and feel
 
-* **Spotify Canvas:** looping Canvas videos play full-screen behind the player in the Full Art and Immersive styles. The next song's Canvas is prefetched and cached on disk. Canvas requires a connected Spotify account. Animated artwork from Apple Music is supported too.
-* **Material 3 Expressive** design with wavy progress components.
-* **Frosted Glass UI**
-* Three player styles: **Default**,**Full Art**,**Minimal** and **Immersive**
-* **Player button shapes:** Round, Pill, or Soft.
-* Custom player button colours.
-* Customizable backgrounds for the player, mini player, and menus:
+* Four player styles: **Default**, **Full Art**, **Immersive** and **Minimal**.
+* Player button shapes: **Round**, **Pill**, **Soft** and **Modern**.
+* Player backgrounds: Frosted, Gradient, Blur (Android 12+), Ambient or None.
+* **Material 3 Expressive** design with an optional **Frosted Glass UI**.
+* Adjustable thumbnail roundedness, list text weight, and optional rounded **Soft icons**.
 
-  * Blur
-  * Transparent
-  * Gradient
-  * Opaque
-    
-* Adjustable roundedness for song thumbnails.
-* Redesigned bottom navigation bar with a subtle fade into the content above.
+Some player options are only available with certain player styles.
 
+### Canvas and animated artwork
+
+* Looping artwork from BetterLyrics, Apple Music and TIDAL.
+* **Spotify Canvas:** available in the Full Art and Immersive styles. It needs a Spotify account, connected by pasting your `sp_dc` login cookie. The other sources are used when Spotify has no Canvas.
+
+Treat the `sp_dc` cookie like a password and never share it.
 
 ### More
 
-Interlude also includes features from Metrolist, including:
-
+* Music recognition, with a home screen widget and Quick Settings tile
+* Home screen widgets
+* Playlist import from Spotify links, M3U and CSV files
+* Backup and restore
+* Android Auto
 * Listen Together
 * Discord Rich Presence
 * Last.fm scrobbling
-* And more
-
-See the in-app settings for the complete list of features and options.
 
 ## Build from Source
 
-You need a JDK and the Android SDK. Android Studio can install and configure both for you.
+You need **JDK 21** and the **Android SDK** (API 37). Android Studio can install and configure both for you.
 
 ```bash
 git clone https://github.com/naklirajveerfr/Interlude-Music.git
@@ -124,7 +135,16 @@ cd Interlude-Music
 ./gradlew assembleFossDebug
 ```
 
-The first build may take several minutes.
+The first build may take several minutes. The debug build is named **Interlude Music Debug** and installs alongside the release app.
+
+There are three build variants: `foss` (no Google Cast), `gms` (with Google Cast) and `izzy` (no Google Cast or in-app updater).
+
+Last.fm scrobbling needs your own API keys in `local.properties`:
+
+```properties
+LASTFM_API_KEY=your_key
+LASTFM_SECRET=your_secret
+```
 
 The APK will be generated at:
 
@@ -162,15 +182,6 @@ keytool -genkeypair -v \
 
 This is only required if the debug keystore does not already exist. It does not replace the release signing key.
 
-## Status
-
-Interlude is actively being developed.
-
-
-
-
-  
-
 ## Credits
 
 * [Metrolist](https://github.com/MetrolistGroup/Metrolist) — the base project Interlude is built upon.
@@ -178,13 +189,16 @@ Interlude is actively being developed.
 * BetterLyrics — word-by-word lyrics, unison, and artwork.
 * [MaterialKolor](https://github.com/jordond/MaterialKolor) — dynamic colour.
 * ArchiveTune — UI inspiration.
+* [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) — stream extraction.
+* [TarsosDSP](https://github.com/JorenSix/TarsosDSP) — audio analysis.
 
 ## Contributing
 
-Bug reports, suggestions, and ideas are welcome.
+Bug reports, suggestions, and ideas are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
 
 When opening an issue, please include:
 
+* Your Interlude version
 * Your Android version
 * What you expected to happen
 * What actually happened
