@@ -32,7 +32,7 @@ Interlude is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist).
 
 
 
-## Showcase
+## Screenshots
 
 <div align="center">
 
@@ -61,7 +61,7 @@ Interlude is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist).
   </tr>
 </table>
 
-<i>Experience Interlude — designed with Material 3 Expressive, now with looping Spotify Canvas video in the player.</i>
+<i>Experience Interlude — designed with Material 3 Expressive and Frosted Glass UI</i>
 
 </div>
 
