@@ -39,7 +39,7 @@ Interlude is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist).
 <table>
   <tr>
     <td align="center">
-      <img src="assets/screenshots/home.jpeg" height="450" alt="Home">
+      <img src="assets/screenshots/Home-new.jpeg" height="450" alt="Home">
     </td>
     <td align="center">
       <img src="assets/screenshots/lyrics.gif" height="450" alt="Lyrics">
@@ -50,7 +50,7 @@ Interlude is a fork of [Metrolist](https://github.com/MetrolistGroup/Metrolist).
   </tr>
   <tr>
     <td align="center">
-      <img src="assets/screenshots/search.jpeg" height="450" alt="Search">
+      <img src="assets/screenshots/Search-new.jpeg" height="450" alt="Search">
     </td>
     <td align="center">
       <img src="assets/screenshots/stats-screen.jpeg" height="450" alt="Statistics">
